@@ -5872,7 +5872,6 @@ const cleanEmail = (str) => String(str || '').replace(/"/g, '').trim().toLowerCa
   async function sendAutomatedEmail(toEmail, subject, bodyText, htmlBodyText) {
   if (window.viewAsMode) { console.info('[Megtekintés mód] e-mail nem ment ki:', toEmail, subject); return false; }
   const GAS_EMAIL_URL = "https://script.google.com/macros/s/AKfycbycePikT3E6hcNMp-hoA_fQI5UxRr5fdY2sizyGOZM5W44mkfWlnMLC8mHuHjF9YQ/exec";
-  const EMAIL_SECRET_TOKEN = "SPICE_HR_PORTAL_SECRET_TOKEN_2026";
 
   // Címzett formátumának előzetes ellenőrzése
   if (!toEmail || typeof toEmail !== 'string' || !toEmail.includes('@')) {
@@ -5880,8 +5879,19 @@ const cleanEmail = (str) => String(str || '').replace(/"/g, '').trim().toLowerCa
     return false;
   }
 
+  // A küldő azonosítása a bejelentkezett Supabase munkamenettel (nincs nyilvános jelszó)
+  let accessToken = null;
+  try {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    accessToken = session?.access_token || null;
+  } catch (e) { /* lent kezeljük */ }
+  if (!accessToken) {
+    console.warn("[E-mail értesítő] Nincs bejelentkezett munkamenet, a küldés elmaradt.");
+    return false;
+  }
+
   const payload = {
-    token: EMAIL_SECRET_TOKEN, // 👈 Biztonsági token hitelesítéshez
+    token: accessToken,
     to: toEmail.trim().toLowerCase(),
     subject: subject,
     body: bodyText,
