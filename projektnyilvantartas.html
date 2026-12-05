@@ -6669,14 +6669,16 @@ async function processApproval(requestId, action) {
   async function sendAutomatedEmail(toEmail, subject, bodyText, htmlBodyText) {
   if (window.viewAsMode) { console.info('[Megtekintés mód] e-mail nem ment ki:', subject); return; }
   const GAS_EMAIL_URL = "https://script.google.com/macros/s/AKfycbycePikT3E6hcNMp-hoA_fQI5UxRr5fdY2sizyGOZM5W44mkfWlnMLC8mHuHjF9YQ/exec";
-  const SECRET_TOKEN = "SPICE_HR_PORTAL_SECRET_TOKEN_2026";
-
   try {
+    // A küldő azonosítása a bejelentkezett Supabase munkamenettel (nincs nyilvános jelszó)
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session?.access_token) throw new Error("Nincs bejelentkezett munkamenet, az e-mail nem küldhető.");
+
     const response = await fetch(GAS_EMAIL_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
-        token: SECRET_TOKEN,
+        token: session.access_token,
         to: toEmail,
         subject: subject,
         body: bodyText,
