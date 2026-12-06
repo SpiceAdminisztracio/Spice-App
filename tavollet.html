@@ -3240,7 +3240,7 @@
   let _systemEmailsPromise = null;
   function loadSystemEmails(force = false) {
     if (!_systemEmailsPromise || force) {
-      _systemEmailsPromise = Promise.resolve(_sbFromOrig('profiles').select('email').eq('rendszerfiok', true))
+      _systemEmailsPromise = Promise.resolve(_sbFromOrig('profiles_visible').select('email').eq('rendszerfiok', true))
         .then(r => { window.systemEmails = new Set(((r && !r.error && r.data) || []).map(x => String(x.email || '').toLowerCase().trim())); })
         .catch(() => { window.systemEmails = new Set(); });
     }
@@ -3251,9 +3251,17 @@
     if (p.rendszerfiok === true) return true;
     return window.systemEmails.has(String(p.email || '').toLowerCase().trim());
   }
-  supabaseClient.fromAllProfiles = () => _sbFromOrig('profiles');
+  // 🔒 A profilokat a profiles_visible nézetből olvassuk (a kollégák elől elrejti az egészségügyi státuszt),
+  // írni továbbra is a profiles táblába írunk.
+  const _profilesQb = () => {
+    const qb = _sbFromOrig('profiles');
+    const readQb = _sbFromOrig('profiles_visible');
+    qb.select = readQb.select.bind(readQb);
+    return qb;
+  };
+  supabaseClient.fromAllProfiles = () => _profilesQb();
   supabaseClient.from = function (table) {
-    const qb = _sbFromOrig(table);
+    const qb = table === 'profiles' ? _profilesQb() : _sbFromOrig(table);
     if (table !== 'profiles' || typeof qb.select !== 'function') return qb;
     const origSelect = qb.select.bind(qb);
     qb.select = function (...args) {
