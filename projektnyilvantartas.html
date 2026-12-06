@@ -1146,7 +1146,8 @@
         if (window.viewAsMode && ['insert', 'update', 'upsert', 'delete'].includes(k)) {
           return () => viewAsBlockedQuery();
         }
-        if (isProfiles && k === 'select') return (...a) => wrapProfileFilter(t.select(...a));
+        // 🔒 Profilt a profiles_visible nézetből olvasunk (egészségügyi státusz rejtve), írni a táblába írunk
+        if (isProfiles && k === 'select') return (...a) => wrapProfileFilter(__rawFrom('profiles_visible').select(...a));
         const v = t[k];
         return typeof v === 'function' ? v.bind(t) : v;
       }
@@ -1159,6 +1160,7 @@
     return new Proxy(qb, {
       get(t, k) {
         if (window.viewAsMode && ['insert', 'update', 'upsert', 'delete'].includes(k)) return () => viewAsBlockedQuery();
+        if (k === 'select') return (...a) => __rawFrom('profiles_visible').select(...a);
         const v = t[k];
         return typeof v === 'function' ? v.bind(t) : v;
       }
