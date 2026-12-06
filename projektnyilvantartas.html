@@ -1460,7 +1460,7 @@
     try {
       const today = getLocalYMD();
       const { data } = await supabaseClient
-        .from('leave_requests')
+        .from('leave_requests_visible')
         .select('helyettes_email, status')
         .ilike('user_email', myEmail)
         .lte('kezdo_datum', today)
@@ -2421,7 +2421,7 @@
     // 🎯 3. WORK_LOGS ÉS LEAVE_REQUESTS LEKÉRDEZÉSE
     const [logsRes, leaveRes] = await Promise.all([
       supabaseClient.from('work_logs').select('*').ilike('user_email', emailClean).eq('datum', normalizedDv),
-      supabaseClient.from('leave_requests').select('*').ilike('user_email', emailClean)
+      supabaseClient.from('leave_requests_visible').select('*').ilike('user_email', emailClean)
     ]);
 
     if (logsRes.error) throw logsRes.error;
@@ -4390,7 +4390,7 @@ function populateStatYearSelect() {
     let allLeaves = [], leaveFrom = 0;
     while (true) {
       const { data: chunk, error } = await supabaseClient
-        .from('leave_requests')
+        .from('leave_requests_visible')
         .select('*')
         .or(`veg_datum.gte.${startDateStr},and(veg_datum.is.null,kezdo_datum.gte.${startDateStr})`)
         .lte('kezdo_datum', endDateStr)
@@ -4806,7 +4806,7 @@ async function checkMissingRecords(evt) {
       let allLeaves = [], leaveFrom = 0;
       while (true) {
         const { data: chunk, error: leaveErr } = await supabaseClient
-          .from('leave_requests')
+          .from('leave_requests_visible')
           .select('*')
           .order('id', { ascending: true }).range(leaveFrom, leaveFrom + step - 1);
         
@@ -5116,7 +5116,7 @@ async function checkMissingRecords(evt) {
           return { data: all, error: null };
         })(),
         supabaseClient.from('requests').select('datum, status, expires_at').ilike('user_email', email),
-        supabaseClient.from('leave_requests').select('*').ilike('user_email', email)
+        supabaseClient.from('leave_requests_visible').select('*').ilike('user_email', email)
           .lte('kezdo_datum', endDateStr).or(`veg_datum.gte.${startDateStr},veg_datum.is.null`)
       ]);
 
@@ -7238,7 +7238,7 @@ async function onTsCreGroupChange() {
       let leaveFrom = 0, step = 1000;
       while (true) {
         const { data: chunk, error } = await supabaseClient
-          .from('leave_requests')
+          .from('leave_requests_visible')
           .select('*')
           .or(leaveTerms.join(','))
           .order('id', { ascending: true }).range(leaveFrom, leaveFrom + step - 1);
@@ -7737,7 +7737,7 @@ async function getEffectiveApproverEmail(targetEmail) {
     const todayStr = getLocalYMD();
 
     const { data, error } = await supabaseClient
-      .from('leave_requests')
+      .from('leave_requests_visible')
       .select('helyettes_email, status')
       .ilike('user_email', targetEmail)
       .lte('kezdo_datum', todayStr)
@@ -7767,7 +7767,7 @@ async function getDelegatedGroupsForCurrentUser() {
   try {
     // Megnézzük, kinek vagyok a helyettese éppen most
     const { data: leaves } = await supabaseClient
-      .from('leave_requests')
+      .from('leave_requests_visible')
       .select('user_email')
       .eq('helyettes_email', myEmail)
       .eq('status', 'approved')

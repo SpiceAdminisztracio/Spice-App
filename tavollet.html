@@ -3361,7 +3361,10 @@
     'Ü':                   { short: 'Ü',  bg: '#854d0e', text: '#ffffff' },
     'TR':                  { short: 'TR', bg: '#eab308', text: '#000000' },
     'CS':                  { short: 'CS', bg: '#ec4899', text: '#ffffff' },
-    'FN':                  { short: 'FN', bg: '#ffc107', text: '#000000' }
+    'FN':                  { short: 'FN', bg: '#ffc107', text: '#000000' },
+    // Kollégák számára elrejtett ok (pl. betegség): a szerver „Távol”-ként adja vissza
+    'Távol':               { short: 'TV', bg: '#64748b', text: '#ffffff' },
+    'TV':                  { short: 'TV', bg: '#64748b', text: '#ffffff' }
   };
 
   document.addEventListener("DOMContentLoaded", async function() {
@@ -5531,7 +5534,7 @@ function bossOwnsProfile(bossProf, p) {
 async function loadActiveSubstitutionMap() {
   const today = getLocalYMD();
   const { data } = await supabaseClient
-    .from('leave_requests')
+    .from('leave_requests_visible')
     .select('user_email, helyettes_email, status')
     .lte('kezdo_datum', today)
     .gte('veg_datum', today)
@@ -5568,7 +5571,7 @@ async function findAbsencesInPeriod(emails, from, to, excludeId = null) {
   const list = (emails || []).map(hoNorm).filter(Boolean);
   if (!list.length || !from) return [];
   const { data } = await supabaseClient
-    .from('leave_requests')
+    .from('leave_requests_visible')
     .select('id, user_email, tipus, kezdo_datum, veg_datum, status')
     .in('user_email', list)
     .lte('kezdo_datum', to || from)
@@ -5589,7 +5592,7 @@ async function loadMySubstitutions() {
     if (!me) return;
     const today = getLocalYMD();
     const { data } = await supabaseClient
-      .from('leave_requests')
+      .from('leave_requests_visible')
       .select('user_email, status')
       .ilike('helyettes_email', me)
       .lte('kezdo_datum', today)
@@ -5760,7 +5763,7 @@ async function getMyRecentSubstitutes(myEmail) {
     const d = new Date(); d.setDate(d.getDate() - 180);
     const since = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const { data } = await supabaseClient
-      .from('leave_requests')
+      .from('leave_requests_visible')
       .select('helyettes_email, status')
       .ilike('user_email', myEmail)
       .gte('veg_datum', since)
@@ -5773,7 +5776,7 @@ async function getMyRecentSubstitutes(myEmail) {
     const all = new Set(first);
     let frontier = first;
     for (let i = 0; i < 4 && frontier.length; i++) {
-      const { data: d2 } = await supabaseClient.from('leave_requests')
+      const { data: d2 } = await supabaseClient.from('leave_requests_visible')
         .select('helyettes_email, status').in('user_email', frontier).gte('veg_datum', since).not('helyettes_email', 'is', null);
       const next = [...new Set((d2 || []).filter(r => { const st = hoNorm(r.status); return st === 'approved' || st.includes('jovahagy'); })
         .map(r => hoNorm(r.helyettes_email)).filter(e => e && !all.has(e) && e !== hoNorm(myEmail)))];
@@ -5791,7 +5794,7 @@ async function getMyActiveSubstitutes(myEmail) {
   try {
     const today = getLocalYMD();
     const { data } = await supabaseClient
-      .from('leave_requests')
+      .from('leave_requests_visible')
       .select('helyettes_email, status')
       .ilike('user_email', myEmail)
       .lte('kezdo_datum', today)
@@ -6056,7 +6059,7 @@ async function renderUserSession(profile, email) {
 
     // Lekérdezés profile_id ALAPJÁN (fallback-ként meglévő user_email illesztéssel)
     const [reqRes, otRes, decRes] = await Promise.all([
-      fetchAllPaged(() => supabaseClient.from('leave_requests').select('*').or(`profile_id.eq.${profile.id},user_email.ilike.${email}`)),
+      fetchAllPaged(() => supabaseClient.from('leave_requests_visible').select('*').or(`profile_id.eq.${profile.id},user_email.ilike.${email}`)),
       fetchAllPaged(() => supabaseClient.from('work_logs').select('*').or(`profile_id.eq.${profile.id},user_email.ilike.${email}`)),
       fetchAllPaged(() => supabaseClient.from('overtime_decisions').select('*').or(`profile_id.eq.${profile.id},user_email.ilike.${email}`))
     ]);
@@ -6246,7 +6249,7 @@ async function loadMyRequests() {
 
     // 🎯 1. BIZTOS LEKÉRDEZÉS: KIZÁRÓLAG user_email ALAPJÁN (elkerülve az hiányzó oszlop miatti 400-as hibát)
     const [reqRes, logRes, decRes] = await Promise.all([
-      fetchAllPaged(() => supabaseClient.from('leave_requests').select('*').ilike('user_email', emailClean)),
+      fetchAllPaged(() => supabaseClient.from('leave_requests_visible').select('*').ilike('user_email', emailClean)),
       fetchAllPaged(() => supabaseClient.from('work_logs').select('*').ilike('user_email', emailClean)),
       fetchAllPaged(() => supabaseClient.from('overtime_decisions').select('*').ilike('user_email', emailClean))
     ]);
@@ -6476,7 +6479,8 @@ function isOfficeReducingAbsence(tipus) {
          t.includes('beteg') || t === 'b' ||
          t.includes('apa') || t === 'a' ||
          t.includes('fizetes nelkul') || t === 'fn' ||
-         t.includes('kegyelet') || t === 'k';
+         t.includes('kegyelet') || t === 'k' ||
+         t === 'tavol';
 }
 
 function hoIsActiveRequest(r) {
@@ -6844,7 +6848,7 @@ async function handleFormSubmit(e) {
   // Ha én vagyok valakinek a helyettese ebben az időszakban: figyelmeztetés (nem tilt) – a helyettesítés a helyettesemre száll át
   if (isAbsenceForSubstitution(tipus)) {
     try {
-      const { data: duty } = await supabaseClient.from('leave_requests')
+      const { data: duty } = await supabaseClient.from('leave_requests_visible')
         .select('nev, user_email, kezdo_datum, veg_datum, status')
         .ilike('helyettes_email', currentUserProfile.email)
         .lte('kezdo_datum', vegDatum || kezdoDatum).gte('veg_datum', kezdoDatum);
@@ -7246,7 +7250,7 @@ async function submitCreativeOpinion(requestId, opinionText) {
   try {
     // 2. Kérelem adatainak lekérése
     const { data: req, error: fErr } = await supabaseClient
-      .from('leave_requests')
+      .from('leave_requests_visible')
       .select('*')
       .eq('id', requestId)
       .single();
@@ -7570,7 +7574,7 @@ function buildCreativeOpinionEmailHtml(dolgozoNeve, tipus, kezdoDatum, vegDatum,
     const isHRManager = (rawRole.includes('manager') || rawRole.includes('mgr')) && (rawPos.includes('hr') || rawPos.includes('human'));
 
     try {
-      let query = supabaseClient.from('leave_requests').select('*');
+      let query = supabaseClient.from('leave_requests_visible').select('*');
 
       if (isAdmin) {
         // Admin mindent lát (beleértve a kreatív véleményezésre várókat is)
@@ -7601,7 +7605,7 @@ function buildCreativeOpinionEmailHtml(dolgozoNeve, tipus, kezdoDatum, vegDatum,
           const subs = (await getMyRecentSubstitutes(userEmail)).filter(s => s !== userEmail);
           if (subs.length > 0) {
             const { data: subReqs } = await supabaseClient
-              .from('leave_requests')
+              .from('leave_requests_visible')
               .select('*')
               .in('approver_email', subs)
               .in('status', ['pending_level1', 'pending_admin', 'pending_hr']);
@@ -7642,7 +7646,7 @@ function buildCreativeOpinionEmailHtml(dolgozoNeve, tipus, kezdoDatum, vegDatum,
           const substituted = [...(window.mySubstitutedEmails || [])].filter(e => e && e !== userEmail);
           if (substituted.length > 0) {
             const { data: forReqs } = await supabaseClient
-              .from('leave_requests')
+              .from('leave_requests_visible')
               .select('*')
               .in('approver_email', substituted)
               .in('status', ['pending_level1', 'pending_admin', 'pending_hr']);
@@ -7662,7 +7666,7 @@ function buildCreativeOpinionEmailHtml(dolgozoNeve, tipus, kezdoDatum, vegDatum,
       // 👁 TELJES BETEKINTÉS: a többi csapat függő kérelmei is látszanak, de csak olvasásra
       if (!isAdmin && hasFullView(currentUserProfile)) {
         try {
-          const { data: allPend } = await supabaseClient.from('leave_requests').select('*')
+          const { data: allPend } = await supabaseClient.from('leave_requests_visible').select('*')
             .in('status', ['pending_level1', 'pending_admin', 'pending_hr', 'pending_creative_review', 'Függőben']);
           const seenIds = new Set(reqs.map(r => r.id));
           (allPend || []).forEach(r => {
@@ -7847,7 +7851,7 @@ async function executeSubmitCreativeOpinion() {
 
     try {
       const { data: req, error: fetchErr } = await supabaseClient
-        .from('leave_requests')
+        .from('leave_requests_visible')
         .select('*')
         .eq('id', id)
         .single();
@@ -8459,7 +8463,7 @@ async function saveEditUser(event) {
             .eq('status', 'pending_creative_review');
         } else {
           // Véleményezés kikapcsolva: a várakozó kérelmek a végső jóváhagyóhoz mennek
-          const { data: waiting } = await supabaseClient.from('leave_requests')
+          const { data: waiting } = await supabaseClient.from('leave_requests_visible')
             .select('id, final_approver_email').eq('status', 'pending_creative_review');
           for (const w of (waiting || [])) {
             if (!w.final_approver_email) continue;
@@ -8582,7 +8586,7 @@ async function saveEditUser(event) {
     // 🎯 JAVÍTOTT POSTGREST DÁTUMSZŰRÉS
     // Lapozva: egy hónapban az egész cég kérelmei (pl. napi HO-k) könnyen meghaladják az 1000 sort
     const { data: requestsData, error: reqErr } = await fetchAllPaged(() => supabaseClient
-      .from('leave_requests')
+      .from('leave_requests_visible')
       .select('*')
       .lte('kezdo_datum', endDateStr)
       .or(`veg_datum.gte.${startDateStr},and(veg_datum.is.null,kezdo_datum.gte.${startDateStr})`));
@@ -9775,7 +9779,7 @@ async function loadTeamBalances() {
     };
 
     const [allRequests, allOvertimes, allDecisions] = await Promise.all([
-      fetchAllTeamRecords('leave_requests'),
+      fetchAllTeamRecords('leave_requests_visible'),
       fetchAllTeamRecords('work_logs'),
       fetchAllTeamRecords('overtime_decisions')
     ]);
@@ -11935,7 +11939,7 @@ async function submitChallenge() {
     // 🎯 1. LEKÉRDEZZÜK A PROFILOKAT, TÁVOLLÉTEKET, KIFIZETÉSEKET ÉS A SUPABASE HOLIDAYS TÁBLÁT IS
     const [profilesRes, allLeaves, allPayouts, holidaysRes, rewardRes] = await Promise.all([
       supabaseClient.from('profiles').select('*').order('nev', { ascending: true }),
-      fetchAllData('leave_requests'),
+      fetchAllData('leave_requests_visible'),
       fetchAllData('overtime_decisions'),
       supabaseClient.from('holidays').select('*'),
       // Jutalmak: csak munkatársankénti havi összeg (részletek nélkül)
@@ -12504,6 +12508,9 @@ async function renderTeamLeaveMatrix() {
     if (t === 'u' || t === 'ü' || t.includes('ugyfel') || t.includes('ügyfél') || t.includes('unnep') || t.includes('munkaszuneti')) {
       return { code: 'Ü', cls: 'badge-u', title: 'Ügyfél / Munkaszüneti nap', isTavalyi: false, isIdei: false };
     }
+    if (t === 'tavol') {
+      return { code: 'TV', cls: 'bg-secondary text-white', title: 'Távol (az ok nem látható)', isTavalyi: false, isIdei: false };
+    }
     if (t === 'tr' || t.includes('trening') || t.includes('tréning')) {
       return { code: 'TR', cls: 'badge-tr', title: 'Tréning', isTavalyi: false, isIdei: false };
     }
@@ -12655,7 +12662,7 @@ async function renderTeamLeaveMatrix() {
 
     while (true) {
       const { data: chunk, error: lErr } = await supabaseClient
-        .from('leave_requests')
+        .from('leave_requests_visible')
         .select('*')
         .order('id', { ascending: true })
         .range(from, from + step - 1);
@@ -13831,7 +13838,7 @@ async function getDelegatedGroupsForCurrentUser() {
   try {
     // Megnézzük, kinek vagyok a helyettese éppen most
     const { data: leaves } = await supabaseClient
-      .from('leave_requests')
+      .from('leave_requests_visible')
       .select('user_email, profile_id')
       .eq('helyettes_email', myEmail)
       .eq('status', 'approved')
