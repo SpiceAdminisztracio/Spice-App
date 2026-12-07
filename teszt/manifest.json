@@ -2,14 +2,42 @@
   "id": "./teszt/",
   "name": "Spice Adminisztráció TESZT",
   "short_name": "Spice TESZT",
+  "description": "Távollétkezelő és Projektnyilvántartás – Spice Communication és Special Event",
   "lang": "hu",
+  "dir": "ltr",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#ed2a5c",
-  "theme_color": "#0f172a",
+  "display_override": [
+    "standalone"
+  ],
+  "orientation": "any",
+  "background_color": "#ec2a5c",
+  "theme_color": "#f8fafc",
   "icons": [
-    { "src": "../icon-192.png", "type": "image/png", "sizes": "192x192" },
-    { "src": "../icon-512.png", "type": "image/png", "sizes": "512x512" }
+    {
+      "src": "icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    }
   ]
 }

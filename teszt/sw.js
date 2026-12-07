@@ -1,12 +1,12 @@
 // Spice Adminisztráció – Service Worker
 // Csak egy feladata van: ha nincs internet, az oldal helyett az offline.html jelenjen meg.
 // Az offline.html módosításakor emeld a verziószámot (v1 -> v2), hogy a régi cache törlődjön.
-const CACHE = 'spice-teszt-offline-v1';
+const CACHE = 'spice-teszt-offline-v2';
 const OFFLINE_URL = './offline.html';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll([OFFLINE_URL, '../icon-192.png']))
+    caches.open(CACHE).then((cache) => cache.addAll([OFFLINE_URL, 'icon-192.png']))
   );
   self.skipWaiting();
 });
