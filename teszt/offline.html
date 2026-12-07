@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f8fafc">
+  <title>Nincs internetkapcsolat</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+      text-align: center;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 24px;
+      padding: 32px 24px;
+      max-width: 380px;
+      width: 100%;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06);
+    }
+    img { width: 64px; height: 64px; border-radius: 16px; margin-bottom: 20px; }
+    h1 { font-size: 1.2rem; font-weight: 700; margin-bottom: 10px; }
+    p { font-size: 0.9rem; color: #64748b; line-height: 1.5; margin-bottom: 24px; }
+    button {
+      background: #0f172a;
+      color: #ffffff;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 28px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:active { transform: scale(0.97); }
+    .hint { font-size: 0.75rem; margin: 16px 0 0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <img src="../icon-192.png" alt="">
+    <h1>Nincs internetkapcsolat</h1>
+    <p>A program használatához internetkapcsolat szükséges. Ellenőrizd a Wi-Fi- vagy mobiladat-kapcsolatot, majd próbáld újra.</p>
+    <button onclick="location.reload()">Újrapróbálás</button>
+    <p class="hint">Amint visszajön a kapcsolat, az oldal magától betöltődik.</p>
+  </div>
+  <script>
+    window.addEventListener('online', () => location.reload());
+  </script>
+</body>
+</html>
