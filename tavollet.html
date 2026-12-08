@@ -7280,19 +7280,17 @@ async function submitCreativeOpinion(requestId, opinionText) {
     const nextApprover = await getEffectiveApproverEmail(baseNext);
 
     // 3. Kérelem frissítése: átirányítás a feletteshez 'pending_level1' státusszal
-    const { data: fwdRows, error: uErr } = await supabaseClient
-      .from('leave_requests')
-      .update({
-        status: nextApprover === 'admin.oranyilvantartas@spicecommunication.hu' ? 'pending_admin' : 'pending_level1',
-        approver_email: nextApprover,
-        megjegyzes: updatedMegjegyzes
-      })
-      .eq('id', requestId)
-      .eq('status', 'pending_creative_review')
-      .select();
+    // (adatbázis-függvénnyel: a továbbított sort a véleményező már nem láthatja, ezért nem olvassuk vissza)
+    const { data: fwdOk, error: uErr } = await supabaseClient.rpc('tk_kerelem_tovabbit', {
+      p_id: requestId,
+      p_elvart_statuszok: ['pending_creative_review'],
+      p_uj_status: nextApprover === 'admin.oranyilvantartas@spicecommunication.hu' ? 'pending_admin' : 'pending_level1',
+      p_approver: nextApprover,
+      p_megjegyzes: updatedMegjegyzes
+    });
 
     if (uErr) throw uErr;
-    if (!fwdRows || fwdRows.length === 0) {
+    if (!fwdOk) {
       showToast("⚠️ Ezt a kérelmet időközben már elbírálták vagy visszavonták.", "warning");
       if (typeof loadPendingApprovals === 'function') await loadPendingApprovals();
       return;
@@ -7910,15 +7908,16 @@ async function executeSubmitCreativeOpinion() {
           const hrIsMe = hrEmail && hrEmail.toLowerCase().trim() === myEmailNow;
 
           if (!hrIsMe) {
-            const { data: fwdRows, error: fwdErr } = await supabaseClient
-              .from('leave_requests')
-              .update({ status: 'pending_hr', approver_email: hrEmail })
-              .eq('id', id)
-              .in('status', validPendingStatuses)
-              .select();
+            // adatbázis-függvénnyel: helyettesként a HR-hez továbbított sort már nem biztos, hogy láthatod
+            const { data: fwdOk, error: fwdErr } = await supabaseClient.rpc('tk_kerelem_tovabbit', {
+              p_id: id,
+              p_elvart_statuszok: validPendingStatuses,
+              p_uj_status: 'pending_hr',
+              p_approver: hrEmail
+            });
 
             if (fwdErr) throw fwdErr;
-            if (!fwdRows || fwdRows.length === 0) {
+            if (!fwdOk) {
               showToast("⚠️ A kérelem állapota időközben megváltozott!", "warning");
               await loadPendingApprovals();
               return;
