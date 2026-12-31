@@ -1192,7 +1192,7 @@
   .admin-subnav::-webkit-scrollbar { display: none; }
 }
 </style>
-<link rel="stylesheet" href="spice.css?v=3">
+<link rel="stylesheet" href="spice.css?v=4">
 <script src="spice.js?v=1" defer></script>
 </head>
 <body data-view="dashboard">
@@ -1446,7 +1446,7 @@
         <div class="d-flex justify-content-between align-items-center mb-4">
           <div>
             <h4 class="text-primary fw-bold mb-1">Szabadságnaptáram</h4>
-            <p class="text-muted mb-0 small">A saját rögzített és elbírálás alatt álló távolléteid.</p>
+            <p class="text-muted mb-0 small">Új kérelemhez kattints a kezdő, majd a végnapra.</p>
           </div>
           <div class="sp-month">
             <button type="button" class="sp-round" onclick="changeMonth(-1)" aria-label="Előző hónap"><i class="bi bi-arrow-left"></i></button>
@@ -1466,6 +1466,11 @@
         </div>
         
         <div class="calendar-grid" id="calendarDaysContainer"></div>
+        <div id="calSelBar" class="cal-sel-bar hidden" aria-live="polite">
+          <span id="calSelText"></span>
+          <button type="button" class="btn btn-sm btn-dark" onclick="goToLeaveForm()">Tovább a kérelemhez</button>
+          <button type="button" class="btn btn-sm btn-light border" onclick="clearCalSelection()">Törlés</button>
+        </div>
 
         <div class="mt-4 pt-3 border-top">
           <div class="d-flex flex-wrap gap-2">
@@ -9155,7 +9160,7 @@ function renderGlobalTimeline(data) {
     }
 
     calendarHTML += `
-      <div class="calendar-day ${isTodayClass} ${nonWorkingClass}${dayAbs ? (dayReqs.length > 1 ? ' is-multi' : ' has-abs' + (dayPending ? ' is-pending' : '')) : ''}" ${dayAbs ? `style="--abs-bg:${dayAbs.bg}; --abs-fg:${dayAbs.text};"` : ''} ${titleAttr}>
+      <div ${isWorkingDay ? `data-date="${dateStr}" role="button" tabindex="0" aria-pressed="false" aria-label="${HUNGARIAN_MONTHS[currentCalMonth]} ${day}."` : `data-off="${dateStr}"`} class="calendar-day ${isTodayClass} ${nonWorkingClass}${dayAbs ? (dayReqs.length > 1 ? ' is-multi' : ' has-abs' + (dayPending ? ' is-pending' : '')) : ''}" ${dayAbs ? `style="--abs-bg:${dayAbs.bg}; --abs-fg:${dayAbs.text};"` : ''} ${titleAttr}>
         <span class="calendar-day-num">${day}</span>
         <div class="calendar-absences-container" style="display: flex; flex-direction: column; align-items: stretch; gap: 3px;">
           ${badges}
@@ -9165,7 +9170,87 @@ function renderGlobalTimeline(data) {
   }
 
   container.innerHTML = calendarHTML;
+  paintCalSelection();
 }
+
+// 📅 SAJÁT NAPTÁR: dátumválasztás kattintással az „Új kérelem” űrlaphoz.
+// Az állapotot maguk a dátummezők őrzik, így a kézzel beírt dátum is látszik a naptárban.
+// 1. kattintás = kezdő nap, 2. kattintás (későbbi vagy ugyanaz a nap) = végnap, a következő újrakezdi.
+function calEndHidden() { return !!document.getElementById('vegDatumContainer')?.classList.contains('hidden'); }
+
+function pickCalDay(dateStr) {
+  const k = document.getElementById('kezdoDatum'), v = document.getElementById('vegDatum');
+  if (!k || !v || !dateStr) return;
+  // Óraalapú típusnál (Csúsztatás, Ügyfél, Tréning) egyetlen nap választható
+  if (!calEndHidden() && k.value && !v.value && dateStr >= k.value) {
+    v.value = dateStr;
+  } else {
+    k.value = dateStr;
+    v.value = '';
+  }
+  validateDates();
+  paintCalSelection();
+}
+
+function clearCalSelection() {
+  ['kezdoDatum', 'vegDatum'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  validateDates();
+  paintCalSelection();
+}
+
+function goToLeaveForm() {
+  const t = document.getElementById('tipus');
+  document.getElementById('leaveForm')?.closest('.card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (t && !t.value) t.focus({ preventScroll: true });
+}
+
+function paintCalSelection() {
+  const from = document.getElementById('kezdoDatum')?.value || '';
+  const endVal = calEndHidden() ? '' : (document.getElementById('vegDatum')?.value || '');
+  const to = endVal || from;
+  const ok = from && to >= from;
+  document.querySelectorAll('#calendarDaysContainer .calendar-day').forEach(d => {
+    const day = d.dataset.date || d.dataset.off || '';
+    const inside = !!(ok && day && day >= from && day <= to);
+    const edge = inside && (day === from || day === to);
+    d.classList.toggle('sel-edge', edge);
+    d.classList.toggle('sel-mid', inside && !edge);
+    if (d.dataset.date) d.setAttribute('aria-pressed', inside ? 'true' : 'false');
+  });
+  const bar = document.getElementById('calSelBar'), txt = document.getElementById('calSelText');
+  if (!bar || !txt) return;
+  bar.classList.toggle('hidden', !ok);
+  if (!ok) return;
+  const fmt = s => s.replace(/-/g, '.') + '.';
+  if (!endVal) {
+    txt.textContent = fmt(from) + (calEndHidden() ? '' : ' – egy nap. Több naphoz kattints a végnapra.');
+    return;
+  }
+  let n = 0;
+  const c = hoParseDate(from), l = hoParseDate(to);
+  for (let i = 0; c <= l && i < 400; i++) { if (isPersonWorkday(currentUserProfile, hoYMD(c))) n++; c.setDate(c.getDate() + 1); }
+  txt.textContent = (from === to ? fmt(from) : `${fmt(from)} – ${fmt(to)}`) + ` (${n} munkanap)`;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const box = document.getElementById('calendarDaysContainer');
+  if (box) {
+    box.addEventListener('click', e => { const d = e.target.closest('.calendar-day[data-date]'); if (d) pickCalDay(d.dataset.date); });
+    box.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      const d = e.target.closest('.calendar-day[data-date]');
+      if (d) { e.preventDefault(); pickCalDay(d.dataset.date); }
+    });
+  }
+  ['kezdoDatum', 'vegDatum'].forEach(id => document.getElementById(id)?.addEventListener('change', paintCalSelection));
+  document.getElementById('tipus')?.addEventListener('change', () => {
+    // Óraalapú típusra váltáskor ne maradjon bent a rejtett végdátum
+    const v = document.getElementById('vegDatum');
+    if (calEndHidden() && v && document.getElementById('tipus').value !== 'Csúsztatás') v.value = '';
+    paintCalSelection();
+  });
+  document.getElementById('leaveForm')?.addEventListener('reset', () => setTimeout(paintCalSelection, 0));
+});
 
   // ELEMHASZNÁLATI ÉS POPULÁCIÓS SKÁLA: PONTOS JOGOSULTSÁG LISTA
 const NON_USER_ROLES = ['csoportvezeto', 'leader', 'manager', 'boss', 'admin'];
