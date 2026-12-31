@@ -60,15 +60,19 @@
     .spinner { width: 44px; height: 44px; border: 5px solid rgba(255,255,255,.35); border-top-color: #ffffff; border-radius: 50%; animation: spin .8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
     @media (max-width: 768px) {
-      .circle { width: 230px; height: 230px; right: -60px; top: calc(296px + env(safe-area-inset-top)); }
+      /* Nincs kikényszerített teljes magasság: az oldal csak akkora, amekkora a tartalma, így nem görgethető feleslegesen */
+      body { min-height: 0; display: block; }
+      .bg { position: fixed; }
+      .circle { width: 250px; height: 250px; right: -70px; top: auto; bottom: -70px; }
+      .loader-wrapper { margin-top: 28vh; }
       .wrap { padding: calc(24px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom)); }
       .logo { gap: 10px; } .logo img { width: 84px; height: 48px; }
       .logout-btn { height: 44px; padding: 0 18px; font-size: 14px; }
-      #content { gap: 40px; padding-top: 56px; }
+      #content { justify-content: flex-start; gap: 40px; padding-top: 48px; }
       h1 { font-size: 76px; }
       nav { gap: 12px; }
-      .app { flex-basis: 100%; min-height: 116px; padding: 16px 18px 16px 34px; gap: 14px; }
-      .app b { font-size: 25px; } .app small { font-size: 14px; margin-top: 4px; }
+      .app { flex-basis: 100%; min-height: clamp(116px, 19vh, 150px); padding: 16px 20px 16px 36px; gap: 14px; }
+      .app b { font-size: 27px; } .app small { font-size: 15px; margin-top: 5px; }
       .arrow { width: 60px; height: 60px; } .arrow svg { width: 22px; height: 22px; }
     }
     @media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 3s; } }
