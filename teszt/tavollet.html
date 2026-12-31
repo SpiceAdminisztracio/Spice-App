@@ -2249,6 +2249,27 @@
           </div>
         </div>
       </div>
+      <div class="card p-4 shadow-sm border-top border-4 border-primary mb-3" id="adminReqLogCard">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div>
+            <h4 class="text-dark fw-bold mb-1"><i class="bi bi-clock-history text-primary me-2"></i>Kérelem-előzmények</h4>
+            <small class="text-muted">Ki, mikor küldte be, továbbította, hagyta jóvá vagy utasította el a távollét-kérelmeket (2026.12.31-től naplózva).</small>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-end mb-2">
+          <div><label class="form-label small fw-bold mb-0">Munkatárs</label><select class="form-select form-select-sm" id="adminReqLogUser" style="min-width: 220px;"><option value="">Mindenki</option></select></div>
+          <div><label class="form-label small fw-bold mb-0">Ettől</label><input type="date" class="form-control form-control-sm" id="adminReqLogFrom"></div>
+          <div><label class="form-label small fw-bold mb-0">Eddig</label><input type="date" class="form-control form-control-sm" id="adminReqLogTo"></div>
+          <button class="btn btn-sm btn-primary fw-bold" onclick="loadAdminReqLog()"><i class="bi bi-search me-1"></i>Lekérdezés</button>
+          <button class="btn btn-sm btn-success fw-bold" onclick="exportAdminReqLog()"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        </div>
+        <div class="table-responsive" style="max-height: 420px;">
+          <table class="table table-sm table-hover align-middle mb-0 admin-users-table">
+            <thead><tr><th class="text-start">Időpont</th><th class="text-start">Munkatárs</th><th class="text-start">Kérelem</th><th class="text-start">Esemény</th><th class="text-start">Ki</th><th class="text-start">Megjegyzés</th></tr></thead>
+            <tbody id="adminReqLogBody"><tr><td colspan="6" class="text-center text-muted py-3">Válassz szűrőt, majd Lekérdezés.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
       <div class="card p-4 shadow-sm border-top border-4 border-warning mb-3" id="adminViewAsLogCard">
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
           <div>
@@ -2937,6 +2958,28 @@
 </div>
 
 <!-- TÖRLESI MODAL -->
+<div class="modal fade" id="decisionConfirmModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header text-white" id="decHeader">
+        <h5 class="modal-title fw-bold" id="decTitle">Kérelem elbírálása</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Bezárás"></button>
+      </div>
+      <div class="modal-body">
+        <div id="decSummary" class="mb-3"></div>
+        <div id="decHistory" class="small text-muted mb-3"></div>
+        <label class="form-label small fw-bold" for="decComment">Megjegyzés a munkatársnak <span class="text-muted fw-normal">(nem kötelező)</span></label>
+        <textarea class="form-control form-control-sm" id="decComment" rows="2" maxlength="1000" placeholder="Pl. jó pihenést / az elutasítás oka"></textarea>
+        <small class="text-muted" id="decCommentHint" style="font-size:0.75rem;">A megjegyzés a döntésről szóló e-mailben megy ki, és bekerül a kérelem naplójába.</small>
+      </div>
+      <div class="modal-footer border-0 pt-0">
+        <button type="button" class="btn btn-outline-secondary fw-bold" data-bs-dismiss="modal">Mégse</button>
+        <button type="button" class="btn fw-bold" id="decConfirmBtn">Megerősítés</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content border-0 shadow">
@@ -3146,6 +3189,11 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
+// 🔗 E-mailből érkező kérelem-link (?kerelem=…): a bejelentkezés/átirányítás alatt is megmarad
+try {
+  const _dl = new URLSearchParams(window.location.search).get('kerelem');
+  if (_dl && /^[0-9a-f-]{36}$/i.test(_dl)) sessionStorage.setItem('tkDeepLinkKerelem', _dl);
+} catch (e) { /* nem kritikus */ }
 
 // =========================================================
 // MOBIL KÁRTYANÉZET: hiányzó oszlopcímkék pótlása a táblázat fejlécéből,
@@ -3241,7 +3289,7 @@
   let _systemEmailsPromise = null;
   function loadSystemEmails(force = false) {
     if (!_systemEmailsPromise || force) {
-      _systemEmailsPromise = Promise.resolve(_sbFromOrig('profiles').select('email').eq('rendszerfiok', true))
+      _systemEmailsPromise = Promise.resolve(_sbFromOrig('profiles_visible').select('email').eq('rendszerfiok', true))
         .then(r => { window.systemEmails = new Set(((r && !r.error && r.data) || []).map(x => String(x.email || '').toLowerCase().trim())); })
         .catch(() => { window.systemEmails = new Set(); });
     }
@@ -3252,9 +3300,17 @@
     if (p.rendszerfiok === true) return true;
     return window.systemEmails.has(String(p.email || '').toLowerCase().trim());
   }
-  supabaseClient.fromAllProfiles = () => _sbFromOrig('profiles');
+  // 🔒 A profilokat a profiles_visible nézetből olvassuk (a kollégák elől elrejti az egészségügyi státuszt),
+  // írni továbbra is a profiles táblába írunk.
+  const _profilesQb = () => {
+    const qb = _sbFromOrig('profiles');
+    const readQb = _sbFromOrig('profiles_visible');
+    qb.select = readQb.select.bind(readQb);
+    return qb;
+  };
+  supabaseClient.fromAllProfiles = () => _profilesQb();
   supabaseClient.from = function (table) {
-    const qb = _sbFromOrig(table);
+    const qb = table === 'profiles' ? _profilesQb() : _sbFromOrig(table);
     if (table !== 'profiles' || typeof qb.select !== 'function') return qb;
     const origSelect = qb.select.bind(qb);
     qb.select = function (...args) {
@@ -3362,7 +3418,10 @@
     'Ü':                   { short: 'Ü',  bg: '#854d0e', text: '#ffffff' },
     'TR':                  { short: 'TR', bg: '#eab308', text: '#000000' },
     'CS':                  { short: 'CS', bg: '#ec4899', text: '#ffffff' },
-    'FN':                  { short: 'FN', bg: '#ffc107', text: '#000000' }
+    'FN':                  { short: 'FN', bg: '#ffc107', text: '#000000' },
+    // Kollégák számára elrejtett ok (pl. betegség): a szerver „Távol”-ként adja vissza
+    'Távol':               { short: 'TV', bg: '#64748b', text: '#ffffff' },
+    'TV':                  { short: 'TV', bg: '#64748b', text: '#ffffff' }
   };
 
   document.addEventListener("DOMContentLoaded", async function() {
@@ -4766,7 +4825,53 @@ function exportAdminViewAsLog() {
   ], rows }]);
 }
 
+// ===== Kérelem-előzmények (leave_requests_naplo) =====
+window.adminReqLog = [];
+async function loadAdminReqLog() {
+  const body = document.getElementById('adminReqLogBody');
+  const u = document.getElementById('adminReqLogUser')?.value || '';
+  const from = document.getElementById('adminReqLogFrom')?.value || '';
+  const to = document.getElementById('adminReqLogTo')?.value || '';
+  if (body) body.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-3">Betöltés...</td></tr>';
+  try {
+    let q = supabaseClient.from('leave_requests_naplo').select('*').order('created_at', { ascending: false }).limit(2000);
+    if (u) q = q.ilike('user_email', u);
+    if (from) q = q.gte('created_at', from + 'T00:00:00');
+    if (to) q = q.lte('created_at', to + 'T23:59:59');
+    const { data, error } = await q;
+    if (error) throw error;
+    window.adminReqLog = data || [];
+    const fmt = (t) => { const d = new Date(t); return isNaN(d) ? '' : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}. ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+    body.innerHTML = window.adminReqLog.length ? window.adminReqLog.map(r => `<tr>
+      <td class="text-nowrap">${fmt(r.created_at)}</td>
+      <td>${escapeHtml(r.nev || '')}<span class="admin-sub">${escapeHtml(r.user_email || '')}</span></td>
+      <td>${escapeHtml(r.tipus || '')}<span class="admin-sub">${escapeHtml(String(r.kezdo_datum || '').substring(0, 10))}${r.veg_datum && r.veg_datum !== r.kezdo_datum ? ' – ' + escapeHtml(String(r.veg_datum).substring(0, 10)) : ''}</span></td>
+      <td>${escapeHtml(r.esemeny || '')}</td>
+      <td>${escapeHtml(r.ki_nev || r.ki_email || 'rendszer')}</td>
+      <td>${escapeHtml(r.megjegyzes || '')}</td>
+    </tr>`).join('') : '<tr><td colspan="6" class="text-center text-muted py-3">Nincs bejegyzés a szűrésre.</td></tr>';
+  } catch (e) {
+    if (body) body.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-3">A napló még nem érhető el (futtasd le a kerelem_naplo.sql-t). ${escapeHtml(e.message || '')}</td></tr>`;
+  }
+}
+function exportAdminReqLog() {
+  const fmt = (t) => { const d = new Date(t); return isNaN(d) ? '' : `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}. ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+  const rows = (window.adminReqLog || []).map(r => ({
+    idopont: fmt(r.created_at), nev: r.nev || '', email: r.user_email || '', tipus: r.tipus || '',
+    kezdo: String(r.kezdo_datum || '').substring(0, 10), veg: String(r.veg_datum || '').substring(0, 10),
+    esemeny: r.esemeny || '', regi: r.regi_status || '', uj: r.uj_status || '', ki: r.ki_nev || r.ki_email || 'rendszer', megjegyzes: r.megjegyzes || ''
+  }));
+  exportAdminExcel('kerelem_elozmenyek', [{ name: 'Kérelem-előzmények', columns: [
+    { header: 'Időpont', key: 'idopont', width: 18 }, { header: 'Munkatárs', key: 'nev', width: 26 }, { header: 'E-mail', key: 'email', width: 32 },
+    { header: 'Típus', key: 'tipus', width: 20 }, { header: 'Kezdete', key: 'kezdo', width: 12 }, { header: 'Vége', key: 'veg', width: 12 },
+    { header: 'Esemény', key: 'esemeny', width: 34 }, { header: 'Régi állapot', key: 'regi', width: 22 }, { header: 'Új állapot', key: 'uj', width: 22 },
+    { header: 'Ki', key: 'ki', width: 26 }, { header: 'Megjegyzés', key: 'megjegyzes', width: 40 }
+  ], rows }]);
+}
+
 function initAdminDiag() {
+  const rl = document.getElementById('adminReqLogUser');
+  if (rl && rl.options.length <= 1) rl.innerHTML = adminUserOptions(true);
   const u = document.getElementById('adminDiagUser');
   if (u && u.options.length <= 1) { const keep = u.value; u.innerHTML = adminUserOptions(false); if (keep) u.value = keep; }
   const l = document.getElementById('adminLockUser');
@@ -5239,6 +5344,7 @@ function hasFullView(p) {
 // ⏱️ MUNKAIDŐ-ELŐZMÉNY: a napi munkaidő dátumhoz kötve (pl. 6 óra -> 7 óra egy adott naptól)
 window.workHoursHistory = new Map(); // email -> [{tol:'YYYY-MM-DD', ora:Number, id}]
 async function loadWorkHoursHistory() {
+  window._whhLoadedAt = Date.now();
   try {
     const { data, error } = await supabaseClient
       .from('munkaido_elozmeny')
@@ -5532,7 +5638,7 @@ function bossOwnsProfile(bossProf, p) {
 async function loadActiveSubstitutionMap() {
   const today = getLocalYMD();
   const { data } = await supabaseClient
-    .from('leave_requests')
+    .from('leave_requests_visible')
     .select('user_email, helyettes_email, status')
     .lte('kezdo_datum', today)
     .gte('veg_datum', today)
@@ -5569,7 +5675,7 @@ async function findAbsencesInPeriod(emails, from, to, excludeId = null) {
   const list = (emails || []).map(hoNorm).filter(Boolean);
   if (!list.length || !from) return [];
   const { data } = await supabaseClient
-    .from('leave_requests')
+    .from('leave_requests_visible')
     .select('id, user_email, tipus, kezdo_datum, veg_datum, status')
     .in('user_email', list)
     .lte('kezdo_datum', to || from)
@@ -5590,7 +5696,7 @@ async function loadMySubstitutions() {
     if (!me) return;
     const today = getLocalYMD();
     const { data } = await supabaseClient
-      .from('leave_requests')
+      .from('leave_requests_visible')
       .select('user_email, status')
       .ilike('helyettes_email', me)
       .lte('kezdo_datum', today)
@@ -5676,7 +5782,8 @@ async function loadAppSettings() {
   } catch (e) { console.warn('Profil-beállítások betöltési hiba:', e); }
 
   await loadMySubstitutions();
-  await loadWorkHoursHistory();
+  // ⚡ Induláskor már betöltöttük; csak akkor kérjük újra, ha régebbi egy percnél
+  if (!window._whhLoadedAt || Date.now() - window._whhLoadedAt > 60000) await loadWorkHoursHistory();
 }
 
 // 📥 LAPOZOTT LEKÉRÉS: a Supabase egy kérésre legfeljebb 1000 sort ad vissza,
@@ -5761,7 +5868,7 @@ async function getMyRecentSubstitutes(myEmail) {
     const d = new Date(); d.setDate(d.getDate() - 180);
     const since = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const { data } = await supabaseClient
-      .from('leave_requests')
+      .from('leave_requests_visible')
       .select('helyettes_email, status')
       .ilike('user_email', myEmail)
       .gte('veg_datum', since)
@@ -5774,7 +5881,7 @@ async function getMyRecentSubstitutes(myEmail) {
     const all = new Set(first);
     let frontier = first;
     for (let i = 0; i < 4 && frontier.length; i++) {
-      const { data: d2 } = await supabaseClient.from('leave_requests')
+      const { data: d2 } = await supabaseClient.from('leave_requests_visible')
         .select('helyettes_email, status').in('user_email', frontier).gte('veg_datum', since).not('helyettes_email', 'is', null);
       const next = [...new Set((d2 || []).filter(r => { const st = hoNorm(r.status); return st === 'approved' || st.includes('jovahagy'); })
         .map(r => hoNorm(r.helyettes_email)).filter(e => e && !all.has(e) && e !== hoNorm(myEmail)))];
@@ -5792,7 +5899,7 @@ async function getMyActiveSubstitutes(myEmail) {
   try {
     const today = getLocalYMD();
     const { data } = await supabaseClient
-      .from('leave_requests')
+      .from('leave_requests_visible')
       .select('helyettes_email, status')
       .ilike('user_email', myEmail)
       .lte('kezdo_datum', today)
@@ -5873,7 +5980,6 @@ const cleanEmail = (str) => String(str || '').replace(/"/g, '').trim().toLowerCa
   async function sendAutomatedEmail(toEmail, subject, bodyText, htmlBodyText) {
   if (window.viewAsMode) { console.info('[Megtekintés mód] e-mail nem ment ki:', toEmail, subject); return false; }
   const GAS_EMAIL_URL = "https://script.google.com/macros/s/AKfycbycePikT3E6hcNMp-hoA_fQI5UxRr5fdY2sizyGOZM5W44mkfWlnMLC8mHuHjF9YQ/exec";
-  const EMAIL_SECRET_TOKEN = "SPICE_HR_PORTAL_SECRET_TOKEN_2026";
 
   // Címzett formátumának előzetes ellenőrzése
   if (!toEmail || typeof toEmail !== 'string' || !toEmail.includes('@')) {
@@ -5881,8 +5987,19 @@ const cleanEmail = (str) => String(str || '').replace(/"/g, '').trim().toLowerCa
     return false;
   }
 
+  // A küldő azonosítása a bejelentkezett Supabase munkamenettel (nincs nyilvános jelszó)
+  let accessToken = null;
+  try {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    accessToken = session?.access_token || null;
+  } catch (e) { /* lent kezeljük */ }
+  if (!accessToken) {
+    console.warn("[E-mail értesítő] Nincs bejelentkezett munkamenet, a küldés elmaradt.");
+    return false;
+  }
+
   const payload = {
-    token: EMAIL_SECRET_TOKEN, // 👈 Biztonsági token hitelesítéshez
+    token: accessToken,
     to: toEmail.trim().toLowerCase(),
     subject: subject,
     body: bodyText,
@@ -5912,13 +6029,13 @@ const cleanEmail = (str) => String(str || '').replace(/"/g, '').trim().toLowerCa
   }
 }
 
-  function buildNewRequestEmailHtml(dolgozoNeve, tipus, kezdoDatum, vegDatum, megjegyzes) {
+  function buildNewRequestEmailHtml(dolgozoNeve, tipus, kezdoDatum, vegDatum, megjegyzes, kerelemId) {
     const safeName = escapeHtml(dolgozoNeve);
     const safeType = escapeHtml(tipus);
     const safeStart = escapeHtml(kezdoDatum);
     const safeEnd = escapeHtml(vegDatum);
     const safeMegj = megjegyzes ? escapeHtml(megjegyzes) : '-';
-    const portalUrl = window.location.href;
+    const portalUrl = portalLinkFor(kerelemId);
 
     return `
     <div style="font-family: Arial, sans-serif; background-color: #f1f5f9; padding: 25px 10px;">
@@ -5996,10 +6113,10 @@ function buildDecisionEmailHtml(dolgozoNeve, statusz, tipus, kezdoDatum, vegDatu
     const safeEnd = escapeHtml(vegDatum);
     const safeIndoklas = indoklas ? escapeHtml(indoklas) : '';
 
-    const indoklasRow = (!isApproved && safeIndoklas) ? `
+    const indoklasRow = safeIndoklas ? `
       <tr>
-        <td style="padding: 10px 12px; color: #64748b;">Indoklás:</td>
-        <td style="padding: 10px 12px; color: #ef4444; font-weight: bold;">${safeIndoklas}</td>
+        <td style="padding: 10px 12px; color: #64748b;">${isApproved ? 'Megjegyzés' : 'Indoklás'}:</td>
+        <td style="padding: 10px 12px; color: ${isApproved ? '#166534' : '#ef4444'}; font-weight: bold;">${safeIndoklas}</td>
       </tr>` : '';
 
     return `
@@ -6047,10 +6164,14 @@ async function renderUserSession(profile, email) {
 
     // Lekérdezés profile_id ALAPJÁN (fallback-ként meglévő user_email illesztéssel)
     const [reqRes, otRes, decRes] = await Promise.all([
-      fetchAllPaged(() => supabaseClient.from('leave_requests').select('*').or(`profile_id.eq.${profile.id},user_email.ilike.${email}`)),
+      fetchAllPaged(() => supabaseClient.from('leave_requests_visible').select('*').or(`profile_id.eq.${profile.id},user_email.ilike.${email}`)),
       fetchAllPaged(() => supabaseClient.from('work_logs').select('*').or(`profile_id.eq.${profile.id},user_email.ilike.${email}`)),
       fetchAllPaged(() => supabaseClient.from('overtime_decisions').select('*').or(`profile_id.eq.${profile.id},user_email.ilike.${email}`))
     ]);
+    // ⚡ A Saját pult (loadMyRequests) ezeket újra felhasználja, nem kéri le még egyszer
+    window._sessionPrefetch = (!reqRes.error && !otRes.error && !decRes.error)
+      ? { email: String(email || '').toLowerCase().trim(), at: Date.now(), req: reqRes.data || [], logs: otRes.data || [], dec: decRes.data || [] }
+      : null;
 
     // 🎯 FRISSÍTVE: Az 5. paraméter (nyitó egyenleg) bekötése
     const otStats = calculateUserOvertimeBalances(
@@ -6084,6 +6205,7 @@ async function renderUserSession(profile, email) {
     await populateSubstitutesDropdown();
 
     switchView('dashboard');
+    setTimeout(() => { handleRequestDeepLink(); }, 300);
 }
 
   async function loadUserData() {
@@ -6236,11 +6358,17 @@ async function loadMyRequests() {
     const emailClean = currentUserProfile.email.toLowerCase().trim();
 
     // 🎯 1. BIZTOS LEKÉRDEZÉS: KIZÁRÓLAG user_email ALAPJÁN (elkerülve az hiányzó oszlop miatti 400-as hibát)
-    const [reqRes, logRes, decRes] = await Promise.all([
-      fetchAllPaged(() => supabaseClient.from('leave_requests').select('*').ilike('user_email', emailClean)),
-      fetchAllPaged(() => supabaseClient.from('work_logs').select('*').ilike('user_email', emailClean)),
-      fetchAllPaged(() => supabaseClient.from('overtime_decisions').select('*').ilike('user_email', emailClean))
-    ]);
+    // ⚡ Induláskor a renderUserSession már lekérte ugyanezt: azt használjuk (egyszer, 30 mp-en belül)
+    const pre = window._sessionPrefetch;
+    window._sessionPrefetch = null;
+    const ownRows = (rows) => rows.filter(r => String(r.user_email || '').toLowerCase().trim() === emailClean);
+    const [reqRes, logRes, decRes] = (pre && pre.email === emailClean && Date.now() - pre.at < 30000)
+      ? [{ data: ownRows(pre.req), error: null }, { data: ownRows(pre.logs), error: null }, { data: ownRows(pre.dec), error: null }]
+      : await Promise.all([
+          fetchAllPaged(() => supabaseClient.from('leave_requests_visible').select('*').ilike('user_email', emailClean)),
+          fetchAllPaged(() => supabaseClient.from('work_logs').select('*').ilike('user_email', emailClean)),
+          fetchAllPaged(() => supabaseClient.from('overtime_decisions').select('*').ilike('user_email', emailClean))
+        ]);
 
     if (reqRes.error) console.error("Kérelmek lekérési hiba:", reqRes.error);
     if (logRes.error) console.error("Work_logs lekérési hiba:", logRes.error);
@@ -6383,13 +6511,14 @@ async function loadMyRequests() {
           <td data-label="Típus"><strong>${r.tipus}</strong></td>
           <td data-label="Dátumintervallum"><code>${r.kezdo_datum}</code> &rarr; <code>${r.veg_datum}</code></td>
           <td data-label="Idő"><small class="text-muted">${r.kezdo_ido ? r.kezdo_ido + ' - ' + r.veg_ido : 'Egész napos'}</small></td>
-          <td data-label="Státusz">${badge}</td>
+          <td data-label="Státusz">${badge}<div class="naplo-info text-muted" data-naplo-for="${r.id}" style="font-size:0.72rem;"></div></td>
           <td data-label="Művelet" class="text-center">
             ${actionHtml}
           </td>
         </tr>
       `;
     }).join('');
+    decorateNaploInfo(activeRequests.map(r => r.id));
   }
 
   let pendingNegativeRequest = null;
@@ -6467,7 +6596,8 @@ function isOfficeReducingAbsence(tipus) {
          t.includes('beteg') || t === 'b' ||
          t.includes('apa') || t === 'a' ||
          t.includes('fizetes nelkul') || t === 'fn' ||
-         t.includes('kegyelet') || t === 'k';
+         t.includes('kegyelet') || t === 'k' ||
+         t === 'tavol';
 }
 
 function hoIsActiveRequest(r) {
@@ -6835,7 +6965,7 @@ async function handleFormSubmit(e) {
   // Ha én vagyok valakinek a helyettese ebben az időszakban: figyelmeztetés (nem tilt) – a helyettesítés a helyettesemre száll át
   if (isAbsenceForSubstitution(tipus)) {
     try {
-      const { data: duty } = await supabaseClient.from('leave_requests')
+      const { data: duty } = await supabaseClient.from('leave_requests_visible')
         .select('nev, user_email, kezdo_datum, veg_datum, status')
         .ilike('helyettes_email', currentUserProfile.email)
         .lte('kezdo_datum', vegDatum || kezdoDatum).gte('veg_datum', kezdoDatum);
@@ -7138,6 +7268,8 @@ async function finalizeAndSaveRequest(reqData, btn) {
   }
 
   try {
+    // a kérelem azonosítója előre: így az e-mailben közvetlen link mehet a kérelemre
+    if (!reqData.id && window.crypto && typeof window.crypto.randomUUID === 'function') reqData.id = window.crypto.randomUUID();
     const { error } = await supabaseClient
       .from('leave_requests')
       .insert([reqData]);
@@ -7190,7 +7322,8 @@ async function finalizeAndSaveRequest(reqData, btn) {
           reqData.tipus,
           reqData.kezdo_datum,
           reqData.veg_datum,
-          reqData.rendkivuli || reqData.megjegyzes
+          reqData.rendkivuli || reqData.megjegyzes,
+          reqData.id
       ) : bodyText.replace(/\n/g, '<br>');
 
       if (isCreativeUser) {
@@ -7237,7 +7370,7 @@ async function submitCreativeOpinion(requestId, opinionText) {
   try {
     // 2. Kérelem adatainak lekérése
     const { data: req, error: fErr } = await supabaseClient
-      .from('leave_requests')
+      .from('leave_requests_visible')
       .select('*')
       .eq('id', requestId)
       .single();
@@ -7259,19 +7392,17 @@ async function submitCreativeOpinion(requestId, opinionText) {
     const nextApprover = await getEffectiveApproverEmail(baseNext);
 
     // 3. Kérelem frissítése: átirányítás a feletteshez 'pending_level1' státusszal
-    const { data: fwdRows, error: uErr } = await supabaseClient
-      .from('leave_requests')
-      .update({
-        status: nextApprover === 'admin.oranyilvantartas@spicecommunication.hu' ? 'pending_admin' : 'pending_level1',
-        approver_email: nextApprover,
-        megjegyzes: updatedMegjegyzes
-      })
-      .eq('id', requestId)
-      .eq('status', 'pending_creative_review')
-      .select();
+    // (adatbázis-függvénnyel: a továbbított sort a véleményező már nem láthatja, ezért nem olvassuk vissza)
+    const { data: fwdOk, error: uErr } = await supabaseClient.rpc('tk_kerelem_tovabbit', {
+      p_id: requestId,
+      p_elvart_statuszok: ['pending_creative_review'],
+      p_uj_status: nextApprover === 'admin.oranyilvantartas@spicecommunication.hu' ? 'pending_admin' : 'pending_level1',
+      p_approver: nextApprover,
+      p_megjegyzes: updatedMegjegyzes
+    });
 
     if (uErr) throw uErr;
-    if (!fwdRows || fwdRows.length === 0) {
+    if (!fwdOk) {
       showToast("⚠️ Ezt a kérelmet időközben már elbírálták vagy visszavonták.", "warning");
       if (typeof loadPendingApprovals === 'function') await loadPendingApprovals();
       return;
@@ -7290,7 +7421,8 @@ async function submitCreativeOpinion(requestId, opinionText) {
           req.kezdo_datum,
           req.veg_datum,
           opinionText.trim(),
-          reviewerName
+          reviewerName,
+          requestId
         )
       : bodyText.replace(/\n/g, '<br>');
 
@@ -7307,14 +7439,14 @@ async function submitCreativeOpinion(requestId, opinionText) {
   }
 }
 
-function buildCreativeOpinionEmailHtml(dolgozoNeve, tipus, kezdoDatum, vegDatum, velemeny, velemenyezoNeve) {
+function buildCreativeOpinionEmailHtml(dolgozoNeve, tipus, kezdoDatum, vegDatum, velemeny, velemenyezoNeve, kerelemId) {
   const safeName = escapeHtml(dolgozoNeve);
   const safeType = escapeHtml(tipus);
   const safeStart = escapeHtml(kezdoDatum);
   const safeEnd = escapeHtml(vegDatum);
   const safeOpinion = escapeHtml(velemeny);
   const safeReviewer = escapeHtml(velemenyezoNeve || getCreativeReviewerName());
-  const portalUrl = window.location.href.split('#')[0];
+  const portalUrl = portalLinkFor(kerelemId);
 
   return `
   <div style="font-family: Arial, sans-serif; background-color: #f1f5f9; padding: 25px 10px;">
@@ -7561,7 +7693,7 @@ function buildCreativeOpinionEmailHtml(dolgozoNeve, tipus, kezdoDatum, vegDatum,
     const isHRManager = (rawRole.includes('manager') || rawRole.includes('mgr')) && (rawPos.includes('hr') || rawPos.includes('human'));
 
     try {
-      let query = supabaseClient.from('leave_requests').select('*');
+      let query = supabaseClient.from('leave_requests_visible').select('*');
 
       if (isAdmin) {
         // Admin mindent lát (beleértve a kreatív véleményezésre várókat is)
@@ -7592,7 +7724,7 @@ function buildCreativeOpinionEmailHtml(dolgozoNeve, tipus, kezdoDatum, vegDatum,
           const subs = (await getMyRecentSubstitutes(userEmail)).filter(s => s !== userEmail);
           if (subs.length > 0) {
             const { data: subReqs } = await supabaseClient
-              .from('leave_requests')
+              .from('leave_requests_visible')
               .select('*')
               .in('approver_email', subs)
               .in('status', ['pending_level1', 'pending_admin', 'pending_hr']);
@@ -7633,7 +7765,7 @@ function buildCreativeOpinionEmailHtml(dolgozoNeve, tipus, kezdoDatum, vegDatum,
           const substituted = [...(window.mySubstitutedEmails || [])].filter(e => e && e !== userEmail);
           if (substituted.length > 0) {
             const { data: forReqs } = await supabaseClient
-              .from('leave_requests')
+              .from('leave_requests_visible')
               .select('*')
               .in('approver_email', substituted)
               .in('status', ['pending_level1', 'pending_admin', 'pending_hr']);
@@ -7653,7 +7785,7 @@ function buildCreativeOpinionEmailHtml(dolgozoNeve, tipus, kezdoDatum, vegDatum,
       // 👁 TELJES BETEKINTÉS: a többi csapat függő kérelmei is látszanak, de csak olvasásra
       if (!isAdmin && hasFullView(currentUserProfile)) {
         try {
-          const { data: allPend } = await supabaseClient.from('leave_requests').select('*')
+          const { data: allPend } = await supabaseClient.from('leave_requests_visible').select('*')
             .in('status', ['pending_level1', 'pending_admin', 'pending_hr', 'pending_creative_review', 'Függőben']);
           const seenIds = new Set(reqs.map(r => r.id));
           (allPend || []).forEach(r => {
@@ -7667,6 +7799,7 @@ function buildCreativeOpinionEmailHtml(dolgozoNeve, tipus, kezdoDatum, vegDatum,
 
       // Inaktív / kilépett munkatársak kérelmei nem jelennek meg
       reqs = reqs.filter(r => !isInactiveEmail(r.user_email));
+      window._pendingLoadedAt = Date.now();
       const actionableCount = reqs.filter(r => !r._viewOnly).length;
 
       const tbody = document.getElementById('approvalsTableBody');
@@ -7739,8 +7872,8 @@ function buildCreativeOpinionEmailHtml(dolgozoNeve, tipus, kezdoDatum, vegDatum,
 
             let actionButtonsHtml = '';
             const opinionBtn = `<button class="btn btn-sm fw-bold text-white" style="background-color: #6f42c1 !important;" onclick="promptCreativeOpinion('${r.id}')"><i class="bi bi-chat-left-text me-1"></i>Véleményezés</button>`;
-            const approveBtn = `<button class="btn btn-sm btn-success fw-bold" onclick="actionRequest('${r.id}', 'approve')"><i class="bi bi-check-circle me-1"></i>Elfogad</button>`;
-            const rejectBtn = `<button class="btn btn-sm btn-danger fw-bold" onclick="actionRequest('${r.id}', 'reject')"><i class="bi bi-x-circle me-1"></i>Elutasít</button>`;
+            const approveBtn = `<button class="btn btn-sm btn-success fw-bold" onclick="openDecisionModal('${r.id}', 'approve')"><i class="bi bi-check-circle me-1"></i>Elfogad</button>`;
+            const rejectBtn = `<button class="btn btn-sm btn-danger fw-bold" onclick="openDecisionModal('${r.id}', 'reject')"><i class="bi bi-x-circle me-1"></i>Elutasít</button>`;
             if (isCreativeReq) actionButtonsHtml = isAdmin ? opinionBtn + approveBtn + rejectBtn : opinionBtn;
             else actionButtonsHtml = approveBtn + rejectBtn;
             if (r._viewOnly) actionButtonsHtml = `<span class="badge bg-light text-secondary border fw-semibold px-2 py-2" title="Teljes betekintés: ezt a kérelmet a jóváhagyási lánc szerinti vezető bírálja el"><i class="bi bi-eye me-1"></i>Csak betekintés</span>`;
@@ -7760,11 +7893,12 @@ function buildCreativeOpinionEmailHtml(dolgozoNeve, tipus, kezdoDatum, vegDatum,
             const note = r.megjegyzes || (typeof r.rendkivuli === 'string' ? r.rendkivuli : '');
 
             return `
-            <div class="approval-card${r._viewOnly ? ' approval-card-viewonly' : ''}" data-cat="${catOf(r)}">
+            <div class="approval-card${r._viewOnly ? ' approval-card-viewonly' : ''}" data-cat="${catOf(r)}" data-req-id="${r.id}" data-view-only="${r._viewOnly ? '1' : ''}">
               <div class="ac-main">
                 <div class="ac-who">
                   <div class="ac-name">${escapeHtml(r.nev || r.user_email)}</div>
                   <div class="ac-group">${escapeHtml([pr.csoport, pr.pozicio].filter(Boolean).join(' · '))}</div>
+                  <div class="naplo-info small text-success" data-naplo-for="${r.id}" style="font-size:0.75rem;"></div>
                 </div>
                 <div class="ac-type">${badgeHtml}</div>
                 <div class="ac-when">
@@ -7777,6 +7911,7 @@ function buildCreativeOpinionEmailHtml(dolgozoNeve, tipus, kezdoDatum, vegDatum,
             </div>`;
           }).join('');
           renderApprovalFilters();
+          decorateNaploInfo(reqs.map(r => r.id));
         }
       }
 
@@ -7826,8 +7961,146 @@ async function executeSubmitCreativeOpinion() {
   pendingCreativeRequestId = null;
 }
 
-  async function actionRequest(id, action) {
+  // =========================================================
+  // KÉRELEMNAPLÓ, MEGERŐSÍTŐ ABLAK, E-MAIL MÉLYLINK (2026-12-10)
+  // =========================================================
+  function portalLinkFor(kerelemId) {
+    const base = window.location.origin + window.location.pathname;
+    return kerelemId ? `${base}?kerelem=${encodeURIComponent(kerelemId)}` : base;
+  }
+  window.portalLinkFor = portalLinkFor;
+
+  const NAPLO_DONTES = ['jóváhagyás', 'elutasítás', 'felettesi jóváhagyás, továbbítva a HR-hez', 'kreatív vélemény, továbbítva', 'beküldés (automatikusan jóváhagyva)', 'visszavonás'];
+  function fmtNaploTime(t) {
+    const d = new Date(t);
+    return isNaN(d) ? '' : `${String(d.getMonth() + 1).padStart(2, '0')}.${String(d.getDate()).padStart(2, '0')}. ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+  function naploLabel(e) {
+    const ki = e.ki_nev || e.ki_email || 'rendszer';
+    const map = {
+      'jóváhagyás': 'Jóváhagyta', 'elutasítás': 'Elutasította',
+      'felettesi jóváhagyás, továbbítva a HR-hez': 'Felettes jóváhagyta', 'kreatív vélemény, továbbítva': 'Véleményezte',
+      'beküldés (automatikusan jóváhagyva)': 'Automatikusan jóváhagyva', 'visszavonás': 'Visszavonta'
+    };
+    const what = map[e.esemeny] || e.esemeny;
+    return e.esemeny === 'beküldés (automatikusan jóváhagyva)' ? `${what} · ${fmtNaploTime(e.created_at)}` : `${what}: ${ki} · ${fmtNaploTime(e.created_at)}`;
+  }
+  async function loadNaploFor(ids) {
+    const list = [...new Set((ids || []).filter(Boolean))];
+    if (!list.length) return [];
+    try {
+      const out = [];
+      for (let i = 0; i < list.length; i += 150) {
+        const { data, error } = await supabaseClient.from('leave_requests_naplo').select('*').in('kerelem_id', list.slice(i, i + 150)).order('id', { ascending: true });
+        if (error) return [];
+        out.push(...(data || []));
+      }
+      return out;
+    } catch (e) { return []; }
+  }
+  async function decorateNaploInfo(ids) {
+    const rows = await loadNaploFor(ids);
+    if (!rows.length) return;
+    const by = new Map();
+    rows.filter(e => NAPLO_DONTES.includes(e.esemeny)).forEach(e => { if (!by.has(e.kerelem_id)) by.set(e.kerelem_id, []); by.get(e.kerelem_id).push(e); });
+    document.querySelectorAll('[data-naplo-for]').forEach(el => {
+      const evs = by.get(el.getAttribute('data-naplo-for'));
+      if (!evs || !evs.length) return;
+      el.innerHTML = evs.slice(-3).map(e => `<div><i class="bi bi-check2-all me-1"></i>${escapeHtml(naploLabel(e))}${e.megjegyzes ? ` – <em>${escapeHtml(e.megjegyzes)}</em>` : ''}</div>`).join('');
+    });
+  }
+  async function saveNaploComment(id, comment) {
+    if (!comment) return;
+    try { await supabaseClient.rpc('tk_naplo_megjegyzes', { p_kerelem_id: id, p_megjegyzes: comment }); } catch (e) { /* a döntés ettől érvényes */ }
+  }
+
+  // Megerősítő ablak az Elfogad / Elutasít gombokhoz
+  async function openDecisionModal(id, action) {
     const isApprove = action === 'approve';
+    const modalEl = document.getElementById('decisionConfirmModal');
+    if (!modalEl || typeof bootstrap === 'undefined') return actionRequest(id, action);
+    const { data: req } = await supabaseClient.from('leave_requests_visible').select('*').eq('id', id).maybeSingle();
+    if (!req) { showToast('A kérelem nem található.', 'warning'); return; }
+    const st = String(req.status || '').toLowerCase();
+    if (!st.includes('pending') && st !== 'függőben') {
+      showToast('⚠️ Ezt a kérelmet időközben már elbírálták!', 'warning');
+      await loadPendingApprovals();
+      return;
+    }
+    const isEgyedi = typeof getHOKind === 'function' && getHOKind(req.tipus) === 'egyedi';
+    let lepcso = '';
+    if (isEgyedi) lepcso = req.status === 'pending_hr' ? 'Egyedi HO – 2/2: HR jóváhagyás (végleges)' : 'Egyedi HO – 1/2: felettesi jóváhagyás (elfogadás után a HR vezetőhöz kerül)';
+    const veg = req.veg_datum || req.kezdo_datum;
+    const ido = req.kezdo_ido && req.veg_ido ? ` · ${String(req.kezdo_ido).substring(0, 5)}–${String(req.veg_ido).substring(0, 5)}` : '';
+    document.getElementById('decHeader').className = 'modal-header text-white ' + (isApprove ? 'bg-success' : 'bg-danger');
+    document.getElementById('decTitle').textContent = isApprove ? 'Kérelem jóváhagyása' : 'Kérelem elutasítása';
+    document.getElementById('decSummary').innerHTML = `
+      <div class="fw-bold fs-6">${escapeHtml(req.nev || req.user_email)}</div>
+      <div><span class="badge bg-light text-dark border">${escapeHtml(req.tipus || '')}</span></div>
+      <div class="mt-1"><i class="bi bi-calendar-event me-1"></i>${escapeHtml(String(req.kezdo_datum || '').substring(0, 10))}${String(veg).substring(0, 10) !== String(req.kezdo_datum).substring(0, 10) ? ' – ' + escapeHtml(String(veg).substring(0, 10)) : ''}${escapeHtml(ido)}</div>
+      ${lepcso ? `<div class="small text-primary fw-bold mt-1">${escapeHtml(lepcso)}</div>` : ''}
+      ${req.megjegyzes ? `<div class="small text-muted mt-1"><i class="bi bi-chat-square-text me-1"></i>${escapeHtml(req.megjegyzes)}</div>` : ''}`;
+    const hist = (await loadNaploFor([id])).filter(e => NAPLO_DONTES.includes(e.esemeny));
+    document.getElementById('decHistory').innerHTML = hist.map(e => `<div><i class="bi bi-clock-history me-1"></i>${escapeHtml(naploLabel(e))}${e.megjegyzes ? ` – <em>${escapeHtml(e.megjegyzes)}</em>` : ''}</div>`).join('');
+    const ta = document.getElementById('decComment');
+    ta.value = '';
+    ta.placeholder = isApprove ? 'Pl. jó pihenést!' : 'Pl. az elutasítás oka';
+    const btn = document.getElementById('decConfirmBtn');
+    btn.className = 'btn fw-bold ' + (isApprove ? 'btn-success' : 'btn-danger');
+    btn.innerHTML = isApprove ? '<i class="bi bi-check-circle me-1"></i>Jóváhagyom' : '<i class="bi bi-x-circle me-1"></i>Elutasítom';
+    btn.disabled = false;
+    btn.onclick = async () => {
+      btn.disabled = true;
+      const comment = ta.value;
+      bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+      await actionRequest(id, action, comment);
+    };
+    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+  }
+  window.openDecisionModal = openDecisionModal;
+
+  // E-mailből érkező link: a Bírálat fülön megkeresi és kiemeli a kérelmet, és megnyitja a megerősítő ablakot
+  async function handleRequestDeepLink() {
+    let id = null;
+    try { id = sessionStorage.getItem('tkDeepLinkKerelem'); sessionStorage.removeItem('tkDeepLinkKerelem'); } catch (e) { }
+    try { if (new URLSearchParams(window.location.search).has('kerelem')) history.replaceState(null, '', window.location.pathname); } catch (e) { }
+    if (!id || window.viewAsMode) return;
+    const startedAt = Date.now();
+    try {
+      switchView('team');
+      const pill = document.getElementById('pill-team-leaves-tab');
+      if (pill && typeof bootstrap !== 'undefined') bootstrap.Tab.getOrCreateInstance(pill).show();
+      if (typeof switchTeamSubTab === 'function') switchTeamSubTab('pending');
+    } catch (e) { }
+    // megvárjuk, amíg a függő kérelmek betöltődnek (max. 10 mp)
+    for (let i = 0; i < 40 && !(window._pendingLoadedAt >= startedAt); i++) await new Promise(r => setTimeout(r, 250));
+    await new Promise(r => setTimeout(r, 200));
+    const card = document.querySelector(`.approval-card[data-req-id="${CSS.escape(id)}"]`);
+    if (card) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.style.transition = 'box-shadow .3s';
+      card.style.boxShadow = '0 0 0 3px #3b82f6';
+      setTimeout(() => { card.style.boxShadow = ''; }, 6000);
+      if (card.getAttribute('data-view-only') !== '1') openDecisionModal(id, 'approve');
+      else showToast('Ezt a kérelmet a jóváhagyási lánc szerinti vezető bírálja el – neked csak betekintésre látszik.', 'info');
+      return;
+    }
+    // nincs a listában: megnézzük a naplóban, mi történt vele
+    const hist = (await loadNaploFor([id])).filter(e => NAPLO_DONTES.includes(e.esemeny));
+    const last = hist[hist.length - 1];
+    if (last && ['jóváhagyás', 'elutasítás', 'visszavonás'].includes(last.esemeny)) {
+      showToast(`Ezt a kérelmet már elbírálták – ${naploLabel(last)}${last.megjegyzes ? ' – ' + last.megjegyzes : ''}.`, 'info');
+    } else if (last) {
+      showToast(`A kérelem jelenleg nem nálad vár elbírálásra (${naploLabel(last)}).`, 'info');
+    } else {
+      showToast('A kérelem nem nálad vár elbírálásra, vagy időközben törölték.', 'info');
+    }
+  }
+  window.handleRequestDeepLink = handleRequestDeepLink;
+
+  async function actionRequest(id, action, comment = '') {
+    const isApprove = action === 'approve';
+    comment = String(comment || '').trim();
 
     // Dupla kattintás elleni védelem: Azonnal zároljuk a kattintott gombot
     const btn = event?.currentTarget || event?.target;
@@ -7838,7 +8111,7 @@ async function executeSubmitCreativeOpinion() {
 
     try {
       const { data: req, error: fetchErr } = await supabaseClient
-        .from('leave_requests')
+        .from('leave_requests_visible')
         .select('*')
         .eq('id', id)
         .single();
@@ -7873,11 +8146,12 @@ async function executeSubmitCreativeOpinion() {
         }
 
         showToast("Kérelem elutasítva!", "warning");
+        await saveNaploComment(id, comment);
 
         const subject = "Szabadság kérelem elutasítva ❌";
-        const bodyText = `Szia!\n\nA(z) ${req.kezdo_datum} - ${req.veg_datum} közötti (${req.tipus}) kérelmedet sajnos elutasították.`;
+        const bodyText = `Szia!\n\nA(z) ${req.kezdo_datum} - ${req.veg_datum} közötti (${req.tipus}) kérelmedet sajnos elutasították.` + (comment ? `\nIndoklás: ${comment}` : '');
         
-        const htmlBodyText = buildDecisionEmailHtml(req.nev, 'rejected', req.tipus, req.kezdo_datum, req.veg_datum, '');
+        const htmlBodyText = buildDecisionEmailHtml(req.nev, 'rejected', req.tipus, req.kezdo_datum, req.veg_datum, comment);
 
         sendAutomatedEmail(req.user_email, subject, bodyText, htmlBodyText);
 
@@ -7889,25 +8163,27 @@ async function executeSubmitCreativeOpinion() {
           const hrIsMe = hrEmail && hrEmail.toLowerCase().trim() === myEmailNow;
 
           if (!hrIsMe) {
-            const { data: fwdRows, error: fwdErr } = await supabaseClient
-              .from('leave_requests')
-              .update({ status: 'pending_hr', approver_email: hrEmail })
-              .eq('id', id)
-              .in('status', validPendingStatuses)
-              .select();
+            // adatbázis-függvénnyel: helyettesként a HR-hez továbbított sort már nem biztos, hogy láthatod
+            const { data: fwdOk, error: fwdErr } = await supabaseClient.rpc('tk_kerelem_tovabbit', {
+              p_id: id,
+              p_elvart_statuszok: validPendingStatuses,
+              p_uj_status: 'pending_hr',
+              p_approver: hrEmail
+            });
 
             if (fwdErr) throw fwdErr;
-            if (!fwdRows || fwdRows.length === 0) {
+            if (!fwdOk) {
               showToast("⚠️ A kérelem állapota időközben megváltozott!", "warning");
               await loadPendingApprovals();
               return;
             }
 
             showToast("Egyedi HO jóváhagyva a felettesi szinten, továbbítva a HR vezetőnek!", "success");
+            await saveNaploComment(id, comment);
 
             const fwdSubject = `🏠 Egyedi HO kérelem (2/2: HR jóváhagyás) - ${req.nev}`;
             const fwdBody = `Szia!\n\n${req.nev} egyedi HO kérelmét (${req.kezdo_datum} - ${req.veg_datum}) a felettese jóváhagyta, most a HR vezető jóváhagyására vár.\nIndoklás: ${req.megjegyzes || '-'}`;
-            const fwdHtml = buildNewRequestEmailHtml(req.nev, req.tipus + ' (felettes által jóváhagyva)', req.kezdo_datum, req.veg_datum, req.megjegyzes);
+            const fwdHtml = buildNewRequestEmailHtml(req.nev, req.tipus + ' (felettes által jóváhagyva)', req.kezdo_datum, req.veg_datum, (req.megjegyzes || '') + (comment ? `\nFelettes megjegyzése: ${comment}` : ''), id);
             sendAutomatedEmail(hrEmail, fwdSubject, fwdBody, fwdHtml);
 
             await loadPendingApprovals();
@@ -7935,11 +8211,12 @@ async function executeSubmitCreativeOpinion() {
           ? "Kérelem a HR által véglegesen jóváhagyva!"  
           : "Kérelem véglegesen jóváhagyva!";
         showToast(successMsg, "success");
+        await saveNaploComment(id, comment);
 
         const subject = "Szabadság kérelem jóváhagyva! 🎉";
-        const bodyText = `Szia!\n\nA(z) ${req.kezdo_datum} - ${req.veg_datum} közötti (${req.tipus}) kérelmedet jóváhagyták.`;
+        const bodyText = `Szia!\n\nA(z) ${req.kezdo_datum} - ${req.veg_datum} közötti (${req.tipus}) kérelmedet jóváhagyták.` + (comment ? `\nMegjegyzés: ${comment}` : '');
 
-        const htmlBodyText = buildDecisionEmailHtml(req.nev, 'approved', req.tipus, req.kezdo_datum, req.veg_datum, '');
+        const htmlBodyText = buildDecisionEmailHtml(req.nev, 'approved', req.tipus, req.kezdo_datum, req.veg_datum, comment);
 
         sendAutomatedEmail(req.user_email, subject, bodyText, htmlBodyText);
 
@@ -8450,7 +8727,7 @@ async function saveEditUser(event) {
             .eq('status', 'pending_creative_review');
         } else {
           // Véleményezés kikapcsolva: a várakozó kérelmek a végső jóváhagyóhoz mennek
-          const { data: waiting } = await supabaseClient.from('leave_requests')
+          const { data: waiting } = await supabaseClient.from('leave_requests_visible')
             .select('id, final_approver_email').eq('status', 'pending_creative_review');
           for (const w of (waiting || [])) {
             if (!w.final_approver_email) continue;
@@ -8573,7 +8850,7 @@ async function saveEditUser(event) {
     // 🎯 JAVÍTOTT POSTGREST DÁTUMSZŰRÉS
     // Lapozva: egy hónapban az egész cég kérelmei (pl. napi HO-k) könnyen meghaladják az 1000 sort
     const { data: requestsData, error: reqErr } = await fetchAllPaged(() => supabaseClient
-      .from('leave_requests')
+      .from('leave_requests_visible')
       .select('*')
       .lte('kezdo_datum', endDateStr)
       .or(`veg_datum.gte.${startDateStr},and(veg_datum.is.null,kezdo_datum.gte.${startDateStr})`));
@@ -9766,7 +10043,7 @@ async function loadTeamBalances() {
     };
 
     const [allRequests, allOvertimes, allDecisions] = await Promise.all([
-      fetchAllTeamRecords('leave_requests'),
+      fetchAllTeamRecords('leave_requests_visible'),
       fetchAllTeamRecords('work_logs'),
       fetchAllTeamRecords('overtime_decisions')
     ]);
@@ -11926,7 +12203,7 @@ async function submitChallenge() {
     // 🎯 1. LEKÉRDEZZÜK A PROFILOKAT, TÁVOLLÉTEKET, KIFIZETÉSEKET ÉS A SUPABASE HOLIDAYS TÁBLÁT IS
     const [profilesRes, allLeaves, allPayouts, holidaysRes, rewardRes] = await Promise.all([
       supabaseClient.from('profiles').select('*').order('nev', { ascending: true }),
-      fetchAllData('leave_requests'),
+      fetchAllData('leave_requests_visible'),
       fetchAllData('overtime_decisions'),
       supabaseClient.from('holidays').select('*'),
       // Jutalmak: csak munkatársankénti havi összeg (részletek nélkül)
@@ -12495,6 +12772,9 @@ async function renderTeamLeaveMatrix() {
     if (t === 'u' || t === 'ü' || t.includes('ugyfel') || t.includes('ügyfél') || t.includes('unnep') || t.includes('munkaszuneti')) {
       return { code: 'Ü', cls: 'badge-u', title: 'Ügyfél / Munkaszüneti nap', isTavalyi: false, isIdei: false };
     }
+    if (t === 'tavol') {
+      return { code: 'TV', cls: 'bg-secondary text-white', title: 'Távol (az ok nem látható)', isTavalyi: false, isIdei: false };
+    }
     if (t === 'tr' || t.includes('trening') || t.includes('tréning')) {
       return { code: 'TR', cls: 'badge-tr', title: 'Tréning', isTavalyi: false, isIdei: false };
     }
@@ -12646,7 +12926,7 @@ async function renderTeamLeaveMatrix() {
 
     while (true) {
       const { data: chunk, error: lErr } = await supabaseClient
-        .from('leave_requests')
+        .from('leave_requests_visible')
         .select('*')
         .order('id', { ascending: true })
         .range(from, from + step - 1);
@@ -13822,7 +14102,7 @@ async function getDelegatedGroupsForCurrentUser() {
   try {
     // Megnézzük, kinek vagyok a helyettese éppen most
     const { data: leaves } = await supabaseClient
-      .from('leave_requests')
+      .from('leave_requests_visible')
       .select('user_email, profile_id')
       .eq('helyettes_email', myEmail)
       .eq('status', 'approved')

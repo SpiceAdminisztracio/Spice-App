@@ -1147,7 +1147,8 @@
         if (window.viewAsMode && ['insert', 'update', 'upsert', 'delete'].includes(k)) {
           return () => viewAsBlockedQuery();
         }
-        if (isProfiles && k === 'select') return (...a) => wrapProfileFilter(t.select(...a));
+        // 🔒 Profilt a profiles_visible nézetből olvasunk (egészségügyi státusz rejtve), írni a táblába írunk
+        if (isProfiles && k === 'select') return (...a) => wrapProfileFilter(__rawFrom('profiles_visible').select(...a));
         const v = t[k];
         return typeof v === 'function' ? v.bind(t) : v;
       }
@@ -1160,6 +1161,7 @@
     return new Proxy(qb, {
       get(t, k) {
         if (window.viewAsMode && ['insert', 'update', 'upsert', 'delete'].includes(k)) return () => viewAsBlockedQuery();
+        if (k === 'select') return (...a) => __rawFrom('profiles_visible').select(...a);
         const v = t[k];
         return typeof v === 'function' ? v.bind(t) : v;
       }
@@ -1461,7 +1463,7 @@
     try {
       const today = getLocalYMD();
       const { data } = await supabaseClient
-        .from('leave_requests')
+        .from('leave_requests_visible')
         .select('helyettes_email, status')
         .ilike('user_email', myEmail)
         .lte('kezdo_datum', today)
@@ -2422,7 +2424,7 @@
     // 🎯 3. WORK_LOGS ÉS LEAVE_REQUESTS LEKÉRDEZÉSE
     const [logsRes, leaveRes] = await Promise.all([
       supabaseClient.from('work_logs').select('*').ilike('user_email', emailClean).eq('datum', normalizedDv),
-      supabaseClient.from('leave_requests').select('*').ilike('user_email', emailClean)
+      supabaseClient.from('leave_requests_visible').select('*').ilike('user_email', emailClean)
     ]);
 
     if (logsRes.error) throw logsRes.error;
@@ -4391,7 +4393,7 @@ function populateStatYearSelect() {
     let allLeaves = [], leaveFrom = 0;
     while (true) {
       const { data: chunk, error } = await supabaseClient
-        .from('leave_requests')
+        .from('leave_requests_visible')
         .select('*')
         .or(`veg_datum.gte.${startDateStr},and(veg_datum.is.null,kezdo_datum.gte.${startDateStr})`)
         .lte('kezdo_datum', endDateStr)
@@ -4807,7 +4809,7 @@ async function checkMissingRecords(evt) {
       let allLeaves = [], leaveFrom = 0;
       while (true) {
         const { data: chunk, error: leaveErr } = await supabaseClient
-          .from('leave_requests')
+          .from('leave_requests_visible')
           .select('*')
           .order('id', { ascending: true }).range(leaveFrom, leaveFrom + step - 1);
         
@@ -5117,7 +5119,7 @@ async function checkMissingRecords(evt) {
           return { data: all, error: null };
         })(),
         supabaseClient.from('requests').select('datum, status, expires_at').ilike('user_email', email),
-        supabaseClient.from('leave_requests').select('*').ilike('user_email', email)
+        supabaseClient.from('leave_requests_visible').select('*').ilike('user_email', email)
           .lte('kezdo_datum', endDateStr).or(`veg_datum.gte.${startDateStr},veg_datum.is.null`)
       ]);
 
@@ -6670,14 +6672,16 @@ async function processApproval(requestId, action) {
   async function sendAutomatedEmail(toEmail, subject, bodyText, htmlBodyText) {
   if (window.viewAsMode) { console.info('[Megtekintés mód] e-mail nem ment ki:', subject); return; }
   const GAS_EMAIL_URL = "https://script.google.com/macros/s/AKfycbycePikT3E6hcNMp-hoA_fQI5UxRr5fdY2sizyGOZM5W44mkfWlnMLC8mHuHjF9YQ/exec";
-  const SECRET_TOKEN = "SPICE_HR_PORTAL_SECRET_TOKEN_2026";
-
   try {
+    // A küldő azonosítása a bejelentkezett Supabase munkamenettel (nincs nyilvános jelszó)
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session?.access_token) throw new Error("Nincs bejelentkezett munkamenet, az e-mail nem küldhető.");
+
     const response = await fetch(GAS_EMAIL_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({
-        token: SECRET_TOKEN,
+        token: session.access_token,
         to: toEmail,
         subject: subject,
         body: bodyText,
@@ -7237,7 +7241,7 @@ async function onTsCreGroupChange() {
       let leaveFrom = 0, step = 1000;
       while (true) {
         const { data: chunk, error } = await supabaseClient
-          .from('leave_requests')
+          .from('leave_requests_visible')
           .select('*')
           .or(leaveTerms.join(','))
           .order('id', { ascending: true }).range(leaveFrom, leaveFrom + step - 1);
@@ -7736,7 +7740,7 @@ async function getEffectiveApproverEmail(targetEmail) {
     const todayStr = getLocalYMD();
 
     const { data, error } = await supabaseClient
-      .from('leave_requests')
+      .from('leave_requests_visible')
       .select('helyettes_email, status')
       .ilike('user_email', targetEmail)
       .lte('kezdo_datum', todayStr)
@@ -7766,7 +7770,7 @@ async function getDelegatedGroupsForCurrentUser() {
   try {
     // Megnézzük, kinek vagyok a helyettese éppen most
     const { data: leaves } = await supabaseClient
-      .from('leave_requests')
+      .from('leave_requests_visible')
       .select('user_email')
       .eq('helyettes_email', myEmail)
       .eq('status', 'approved')
