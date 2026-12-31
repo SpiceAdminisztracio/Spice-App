@@ -16,7 +16,7 @@
   <script src="offline-banner.js" defer></script>
 
   <!-- Chrome / Android specifikus beállítások -->
-  <meta name="theme-color" content="#0f172a">
+  <meta name="theme-color" content="#121212">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 
@@ -476,44 +476,41 @@
 }
 
   </style>
+<link rel="stylesheet" href="spice.css?v=1">
+<script src="spice.js?v=1" defer></script>
 </head>
 
-<body>
+<body data-view="rec">
 
 <!-- ASZTALI NAVIGÁCIÓS SÁV -->
-<nav class="navbar navbar-expand-lg navbar-dark navbar-custom mb-4 shadow-sm">
+<nav class="navbar navbar-expand-lg navbar-light">
   <div class="container">
-    <div class="d-flex align-items-center">
-      <a class="btn btn-outline-light btn-sm fw-bold me-3 d-flex align-items-center gap-1" href="./index.html" title="Vissza a kezdőlapra">
-        <i class="bi bi-house-door-fill"></i> Kezdőlap
-      </a>
-      <a class="navbar-brand fw-bold" style="cursor: pointer;">⏱️ Projekt Nyilvántartás</a>
-    </div>
+    <a class="sp-logo" href="./index.html" title="Vissza a kezdőlapra"><img src="spice-dark.svg" alt="Spice – Kezdőlap"><span class="sp-teszt">TESZT</span></a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
       <span class="navbar-toggler-icon"></span>
     </button>
     <div class="collapse navbar-collapse" id="navbarNav">
       <ul class="navbar-nav ms-auto align-items-lg-center">
         <li class="nav-item">
-          <a class="nav-link active" id="t-rec" onclick="switchTab('rec')"><i class="bi bi-pencil-square me-1"></i> Rögzítés</a>
+          <a class="nav-link active" id="t-rec" onclick="switchTab('rec')">Rögzítés</a>
         </li>
         <li class="nav-item">
-          <a class="nav-link" id="t-stat" onclick="switchTab('stat')"><i class="bi bi-bar-chart-line me-1"></i> Statisztika</a>
+          <a class="nav-link" id="t-stat" onclick="switchTab('stat')">Statisztika</a>
         </li>
         <li class="nav-item">
-          <a class="nav-link" id="t-team" onclick="switchTab('team')"><i class="bi bi-people me-1"></i> Csapat</a>
+          <a class="nav-link" id="t-team" onclick="switchTab('team')">Csapat</a>
         </li>
         <!-- CSAPAT STATISZTIKA FÜL -->
         <li class="nav-item hidden" id="nav-team-stat" style="display:none;">
-          <a class="nav-link" id="t-team-stat" onclick="switchTab('team-stat')"><i class="bi bi-graph-up me-1"></i> Csapat Stat.</a>
+          <a class="nav-link" id="t-team-stat" onclick="switchTab('team-stat')">Csapat Stat.</a>
         </li>
         <li class="nav-item">
-          <a class="nav-link" id="t-app" onclick="switchTab('app')"><i class="bi bi-check2-square me-1"></i> Jóváhagyások</a>
+          <a class="nav-link" id="t-app" onclick="switchTab('app')">Jóváhagyások</a>
         </li>
         <li class="nav-item">
-          <a class="nav-link" id="t-adm" onclick="switchTab('adm')"><i class="bi bi-gear me-1"></i> Admin</a>
+          <a class="nav-link" id="t-adm" onclick="switchTab('adm')">Admin</a>
         </li>
-        <li class="nav-item ms-lg-3 border-start border-secondary ps-lg-3 d-flex align-items-center mt-2 mt-lg-0">
+        <li class="nav-item ms-lg-3 sp-user">
           <span class="text-info fw-bold small me-2" id="loggedUserName">Betöltés...</span>
           <span class="badge bg-info text-dark" id="userGroupTag">Munkatárs</span>
         </li>
@@ -522,29 +519,36 @@
   </div>
 </nav>
 
+<section class="sp-hero sp-hero--black">
+  <div class="sp-hero-in">
+    <div class="sp-hero-logo"><img src="spice-white.svg" alt="Spice"><span class="sp-teszt">TESZT</span></div>
+    <h1>Min dolgoztál?</h1>
+    <p>Projekt Nyilvántartás</p>
+  </div>
+</section>
+
 <div class="container main-container is-narrow-view" id="appContainer">
 
   <!-- 1. FÜL: RÖGZÍTÉS -->
   <div id="rec-tab" class="tab-content-item is-active card p-4 shadow-sm">
-    <div class="mb-3">
-      <label class="form-label fw-bold small" for="datePicker">Dátum</label>
-      <input class="form-control" type="date" id="datePicker" onchange="updateJobList()">
+    <div class="pn-cols">
+    <div class="pn-left">
+    <div class="pn-day">
+      <button type="button" class="sp-round" onclick="pnStepDay(-1)" aria-label="Előző nap"><i class="bi bi-arrow-left"></i></button>
+      <h2 class="sp-h2" id="pnDayTitle"></h2>
+      <button type="button" class="sp-round" onclick="pnStepDay(1)" aria-label="Következő nap"><i class="bi bi-arrow-right"></i></button>
     </div>
-    
-    <div class="mb-3">
-      <div class="d-flex gap-2">
-        <button class="btn btn-sm btn-outline-info flex-grow-1 fw-bold" id="checkMyMissingBtn" onclick="checkMyMissing()">
-          <i class="bi bi-calendar-check me-1"></i> Hiányzó napjaim
-        </button>
-        <button class="btn btn-sm btn-light fw-bold border px-3" id="hideMyMissingBtn" onclick="hideMyMissing()" style="display:none;">
-          <i class="bi bi-eye-slash me-1"></i> Elrejtés
-        </button>
-      </div>
-      <div id="myMissingResult" class="mt-2" style="display:none;"></div>
+    <div class="pn-datebar">
+      <input class="form-control" type="date" id="datePicker" aria-label="Dátum" onchange="updateJobList()">
+      <button class="btn btn-sm fw-bold" id="checkMyMissingBtn" onclick="checkMyMissing()">Hiányzó napjaim</button>
+      <button class="btn btn-sm btn-light fw-bold border px-3" id="hideMyMissingBtn" onclick="hideMyMissing()" style="display:none;">Elrejtés</button>
     </div>
+    <div id="myMissingResult" class="mb-3" style="display:none;"></div>
 
-    <div id="dailyStatus" class="alert alert-info text-center py-2 mb-3 small">
-      Napi órák: <strong id="dayHours">0.00</strong>
+    <div id="dailyStatus" class="mb-3">
+      Napi órák
+      <div class="pn-num"><strong id="dayHours">0.00</strong><span id="pnLimit"></span></div>
+      <div class="pn-bar" aria-hidden="true"><div id="pnBar"></div></div>
     </div>
     <div id="dayDetailList" class="small mb-3" style="display:none;"></div>
 
@@ -554,10 +558,13 @@
       <!-- A tartalmát a loadQuickSelection() fogja dinamikusan feltölteni -->
     </div>
 
+    </div>
+    <div class="sp-form">
+    <h2 class="sp-h2 mb-3">Új bejegyzés</h2>
     <!-- MUNKASZÁM KERESŐ DOBOZ -->
     <div class="search-box-highlight">
       <div class="mb-0 position-relative">
-        <label class="form-label fw-bold small text-success" for="jobSearch">MUNKASZÁM KERESŐ</label>
+        <label class="form-label fw-bold small text-success" for="jobSearch">Munkaszám kereső</label>
         <input class="form-control" type="text" id="jobSearch" oninput="filterJobs()" placeholder="Gépelj..." autocomplete="off">
         <div id="jobList"></div>
       </div>
@@ -605,6 +612,8 @@
 
       <button class="btn btn-primary w-100 fw-bold py-2" id="btnSave" onclick="submitForm()">Mentés</button>
       <button class="btn btn-link btn-sm text-decoration-none text-secondary w-100 mt-2" onclick="clearForm()">Mezők törlése</button>
+    </div>
+    </div>
     </div>
   </div>
 
@@ -2049,6 +2058,7 @@
     }
 
     if (menuEl) menuEl.classList.add('active');
+    if (typeof window.spSetView === 'function') window.spSetView(tabName);
 
     if (typeof syncBottomNavActiveState === 'function') {
       syncBottomNavActiveState(tabName);
@@ -3975,7 +3985,7 @@ function populateStatYearSelect() {
         <div id="globalFavSection" class="mb-3" style="${global.length > 0 ? '' : 'display:none;'}">
           <div class="d-flex align-items-center mb-1">
             <label class="form-label fw-bold small text-primary mb-0 me-1">
-              <i class="bi bi-pin-angle me-1"></i> ADMIN MUNKASZÁMOK:
+              <i class="bi bi-pin-angle me-1"></i> Admin munkaszámok
             </label>
             <span tabindex="0"
                   role="button"
@@ -4071,14 +4081,14 @@ function populateStatYearSelect() {
         <!-- SAJÁT KEDVENCEK -->
         <div id="userFavSection" class="mb-3" style="${userFavs.length > 0 ? '' : 'display:none;'}">
           <label class="form-label fw-bold small text-warning-emphasis mb-2">
-            <i class="bi bi-star-fill text-warning me-1"></i> SAJÁT KEDVENCEK:
+            <i class="bi bi-star-fill text-warning me-1"></i> Saját kedvencek
           </label>
           <div id="userFavButtons" class="d-flex flex-column gap-1"></div>
         </div>
 
         <!-- ELŐZMÉNYEK -->
         <div id="historyFavSection" class="mb-3" style="${recent.length > 0 ? '' : 'display:none;'}">
-          <label class="form-label fw-bold small text-muted mb-2"><i class="bi bi-clock-history me-1"></i> ELŐZMÉNYEK:</label>
+          <label class="form-label fw-bold small text-muted mb-2"><i class="bi bi-clock-history me-1"></i> Előzmények</label>
           <div id="favButtons" class="d-flex flex-column gap-1"></div>
         </div>`;
 

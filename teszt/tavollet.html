@@ -16,7 +16,7 @@
   <script src="offline-banner.js" defer></script>
 
   <!-- Chrome / Android specifikus beállítások -->
-  <meta name="theme-color" content="#0f172a">
+  <meta name="theme-color" content="#ed2b5c">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 
@@ -1192,18 +1192,15 @@
   .admin-subnav::-webkit-scrollbar { display: none; }
 }
 </style>
+<link rel="stylesheet" href="spice.css?v=1">
+<script src="spice.js?v=1" defer></script>
 </head>
-<body>
+<body data-view="dashboard">
 
 <!-- ASZTALI NAVIGÁCIÓS SÁV (Mobilon automatikusan rejtve) -->
-<nav class="navbar navbar-expand-xl navbar-dark bg-dark mb-4 shadow-sm">
+<nav class="navbar navbar-expand-xl navbar-light">
   <div class="container">
-    <div class="d-flex align-items-center">
-      <a class="btn btn-outline-light btn-sm fw-bold me-3 d-flex align-items-center gap-1" href="./index.html" title="Vissza a kezdőlapra">
-        <i class="bi bi-house-door-fill"></i> Kezdőlap
-      </a>
-      <a class="navbar-brand fw-bold" onclick="switchView('dashboard')" style="cursor: pointer;">🌴 Távollét Kezelő Portal</a>
-    </div>
+    <a class="sp-logo" href="./index.html" title="Vissza a kezdőlapra"><img src="spice-dark.svg" alt="Spice – Kezdőlap"><span class="sp-teszt">TESZT</span></a>
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
       <span class="navbar-toggler-icon"></span>
     </button>
@@ -1216,36 +1213,52 @@
           <a class="nav-link" id="nav-link-calendar" onclick="switchView('calendar')" style="cursor: pointer;">Ki van bent?</a>
         </li>
         <li class="nav-item hidden" id="nav-team">
-          <a class="nav-link text-warning fw-bold" id="nav-link-team" onclick="switchView('team')" style="cursor: pointer;">
+          <a class="nav-link" id="nav-link-team" onclick="switchView('team')" style="cursor: pointer;">
             Csapat Bírálat <span class="badge bg-danger rounded-pill" id="approvalCount">0</span>
           </a>
         </li>
         
         <li class="nav-item hidden" id="nav-overtime">
-          <a class="nav-link text-success fw-bold" id="nav-link-overtime" onclick="switchView('overtime-approval')" style="cursor: pointer;">
-            Túlmunka Jóváhagyás
+          <a class="nav-link" id="nav-link-overtime" onclick="switchView('overtime-approval')" style="cursor: pointer;">
+            Túlmunka
           </a>
         </li>
 
         <li class="nav-item hidden" id="nav-payroll">
-          <a class="nav-link text-primary fw-bold" id="nav-link-payroll" onclick="switchView('payroll')" style="cursor: pointer;">
-            <i class="bi bi-file-earmark-spreadsheet me-1"></i> Bérszámfejtés
+          <a class="nav-link" id="nav-link-payroll" onclick="switchView('payroll')" style="cursor: pointer;">
+            Bérszámfejtés
           </a>
         </li>
 
         <li class="nav-item hidden" id="nav-reward">
-          <a class="nav-link fw-bold" id="nav-link-reward" onclick="switchView('reward')" style="cursor: pointer; color: #9333ea;">
-            <i class="bi bi-gift me-1"></i> Jutalomkifizetés
+          <a class="nav-link" id="nav-link-reward" onclick="switchView('reward')" style="cursor: pointer;">
+            Jutalom
           </a>
         </li>
 
         <li class="nav-item hidden" id="nav-admin">
-          <a class="nav-link text-info fw-bold" id="nav-link-admin" onclick="switchView('admin')" style="cursor: pointer;">⚙️ Adminisztráció</a>
+          <a class="nav-link" id="nav-link-admin" onclick="switchView('admin')" style="cursor: pointer;">Admin</a>
         </li>
       </ul>
     </div>
   </div>
 </nav>
+
+<!-- SPICE STÍLUS: színes sáv a Saját pult és a Csapat Bírálat fölött -->
+<section class="sp-hero sp-hero--pink">
+  <div class="sp-hero-in">
+    <div class="sp-hero-logo"><img src="spice-white.svg" alt="Spice"><span class="sp-teszt">TESZT</span></div>
+    <h1 id="spGreet">Szia!</h1>
+    <p id="spGreetSub"></p>
+  </div>
+</section>
+<section class="sp-hero sp-hero--yellow">
+  <div class="sp-hero-in">
+    <div class="sp-hero-logo"><img src="spice-dark.svg" alt="Spice"><span class="sp-teszt">TESZT</span></div>
+    <h1>Csapat Bírálat</h1>
+    <p id="spTeamSub"></p>
+  </div>
+</section>
 
 <div class="container">
   
@@ -1277,15 +1290,15 @@
         <!-- 🎯 TAGOLT MOBIL-BARÁT CSEMPERÁCS (KPI TILES) -->
         <div class="profile-stat-grid">
           <div class="stat-tile success-tile">
-            <span class="stat-tile-title">☀️ Maradék idei</span>
+            <span class="stat-tile-title">Maradék idei</span>
             <span class="stat-tile-value" id="uiEvesKeret">- nap</span>
           </div>
           <div class="stat-tile warning-tile">
-            <span class="stat-tile-title">🍂 Maradék tavalyi</span>
+            <span class="stat-tile-title">Maradék tavalyi</span>
             <span class="stat-tile-value" id="uiTavalyiFennmarado">- nap</span>
           </div>
           <div class="stat-tile info-tile">
-            <span class="stat-tile-title">⏱️ Csúsztatható</span>
+            <span class="stat-tile-title">Csúsztatható</span>
             <span class="stat-tile-value" id="uiCsusztathato">- óra</span>
           </div>
           <div class="stat-tile primary-tile">
@@ -1346,7 +1359,7 @@
       <!-- 🎯 KÖNNYEN ÉSZREVEHETŐ ÚJ TÁVOLLÉT RÖGZÍTÉSE KÁRTYA -->
       <div class="card p-4 shadow-sm mb-4 card-form-highlight">
         <h4 class="mb-3 text-dark fw-bold d-flex align-items-center">
-          <i class="bi bi-plus-circle-fill text-primary me-2"></i> Új távollét / kérelem rögzítése
+          Új kérelem
         </h4>
         
         <form id="leaveForm" onsubmit="handleFormSubmit(event)">
@@ -1432,13 +1445,13 @@
       <div class="card p-4 shadow-sm mb-4 calendar-container">
         <div class="d-flex justify-content-between align-items-center mb-4">
           <div>
-            <h4 class="text-primary fw-bold mb-1">📅 Szabadság Naptáram</h4>
+            <h4 class="text-primary fw-bold mb-1">Szabadságnaptáram</h4>
             <p class="text-muted mb-0 small">A saját rögzített és elbírálás alatt álló távolléteid.</p>
           </div>
-          <div class="btn-group shadow-sm">
-            <button type="button" class="btn btn-outline-secondary fw-bold btn-sm" onclick="changeMonth(-1)">❮ Előző</button>
-            <button type="button" class="btn btn-dark fw-bold disabled px-3 text-white opacity-100 btn-sm" id="calendarMonthLabel">2026. Július</button>
-            <button type="button" class="btn btn-outline-secondary fw-bold btn-sm" onclick="changeMonth(1)">Következő ❯</button>
+          <div class="sp-month">
+            <button type="button" class="sp-round" onclick="changeMonth(-1)" aria-label="Előző hónap"><i class="bi bi-arrow-left"></i></button>
+            <button type="button" class="btn disabled sp-month-label" id="calendarMonthLabel"></button>
+            <button type="button" class="sp-round" onclick="changeMonth(1)" aria-label="Következő hónap"><i class="bi bi-arrow-right"></i></button>
           </div>
         </div>
 
@@ -1470,8 +1483,8 @@
             <span class="badge badge-cs px-2 py-1">CS - Csúsztatás</span>
           </div>
           <div class="d-flex align-items-center gap-2 mt-2 small text-secondary">
-            <span class="badge badge-sz pending-badge px-2 py-1">SZ ⏳</span>
-            <span><strong>Függőben:</strong> halvány, csíkos, piros szaggatott keretes jelölés = még nincs jóváhagyva.</span>
+            <span class="sp-pending-key" aria-hidden="true"></span>
+            <span><strong>Függőben:</strong> halvány, szaggatott keretes nap = még nincs jóváhagyva.</span>
           </div>
         </div>
       </div>
@@ -2476,7 +2489,7 @@
     <div class="card p-4 shadow-sm border-top border-4 border-primary">
       <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
         <h4 class="fw-bold mb-0 text-primary">
-          <i class="bi bi-file-earmark-spreadsheet me-2"></i>Havi Bérszámfejtési Riport
+          <i class="bi bi-file-earmark-spreadsheet me-2"></i>Bérszámfejtés
         </h4>
         <div class="d-flex gap-2 align-items-center">
           <label class="fw-bold small text-muted text-nowrap mb-0">Vizsgált hónap:</label>
@@ -2516,13 +2529,13 @@
     <div class="card p-3 shadow-sm border-0">
       <div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
         <div>
-          <h4 class="text-dark fw-bold mb-0"><i class="bi bi-calendar3 text-success me-2"></i>Havi jelenlét</h4>
+          <h4 class="text-dark fw-bold mb-0"><i class="bi bi-calendar3 text-success me-2"></i>Ki van bent?</h4>
         </div>
-        <div class="btn-group shadow-sm">
-          <button type="button" class="btn btn-outline-secondary fw-bold btn-sm" onclick="changeGlobalMonth(-1)"><i class="bi bi-chevron-left"></i> Előző</button>
-          <button type="button" class="btn btn-dark fw-bold disabled text-white opacity-100 btn-sm px-3" id="globalMonthLabel">2026. Július</button>
-          <button type="button" class="btn btn-outline-secondary fw-bold btn-sm" onclick="changeGlobalMonth(1)">Következő <i class="bi bi-chevron-right"></i></button>
-        </div>
+        <div class="sp-month">
+            <button type="button" class="sp-round" onclick="changeGlobalMonth(-1)" aria-label="Előző hónap"><i class="bi bi-arrow-left"></i></button>
+            <button type="button" class="btn disabled sp-month-label" id="globalMonthLabel"></button>
+            <button type="button" class="sp-round" onclick="changeGlobalMonth(1)" aria-label="Következő hónap"><i class="bi bi-arrow-right"></i></button>
+          </div>
       </div>
 
       <div class="gantt-scroll-wrapper">
@@ -3158,7 +3171,7 @@
   </a>
   <div class="app-nav-item active" id="mbTabDashboard" onclick="switchMobileTab('dashboard', this)">
     <i class="bi bi-person-circle"></i>
-    <span>SajátPult</span>
+    <span>Pult</span>
   </div>
   <div class="app-nav-item" id="mbTabCalendar" onclick="switchMobileTab('calendar', this)">
     <i class="bi bi-calendar3"></i>
@@ -3396,32 +3409,32 @@ try {
   const ABSENCE_RENDER_MAP = {
     'Szabadság':            { short: 'SZ', bg: '#84cc16', text: '#1a4731' },
     'Tavalyi szabadság':   { short: 'T',  bg: '#a3e635', text: '#1a4731' },
-    'Betegszabadság':      { short: 'B',  bg: '#22c55e', text: '#ffffff' },
+    'Betegszabadság':      { short: 'B',  bg: '#15803d', text: '#ffffff' },
     'Apa szabadság':       { short: 'A',  bg: '#0284c7', text: '#ffffff' },
     'Kegyeleti szabadság': { short: 'K',  bg: '#796b85', text: '#ffffff' },
-    'Home office':         { short: 'HO', bg: '#f97316', text: '#ffffff' },
+    'Home office':         { short: 'HO', bg: '#f97316', text: '#121212' },
     'Rendkívüli HO':       { short: 'RHO', bg: '#c2410c', text: '#ffffff' },
     'Egyedi HO':           { short: 'EHO', bg: '#fdba74', text: '#7c2d12' },
     'RHO':                 { short: 'RHO', bg: '#c2410c', text: '#ffffff' },
     'EHO':                 { short: 'EHO', bg: '#fdba74', text: '#7c2d12' },
     'Ügyfél':              { short: 'Ü',  bg: '#854d0e', text: '#ffffff' },
     'Tréning':             { short: 'TR', bg: '#eab308', text: '#000000' },
-    'Csúsztatás':          { short: 'CS', bg: '#ec4899', text: '#ffffff' },
+    'Csúsztatás':          { short: 'CS', bg: '#ec4899', text: '#121212' },
     'Fizetés nélküli szabadság': { short: 'FN', bg: '#ffc107', text: '#000000' },
 
     'SZ':                  { short: 'SZ', bg: '#84cc16', text: '#1a4731' },
     'T':                   { short: 'T',  bg: '#a3e635', text: '#1a4731' },
-    'B':                   { short: 'B',  bg: '#22c55e', text: '#ffffff' },
+    'B':                   { short: 'B',  bg: '#15803d', text: '#ffffff' },
     'A':                   { short: 'A',  bg: '#0284c7', text: '#ffffff' },
     'K':                   { short: 'K',  bg: '#796b85', text: '#ffffff' },
-    'HO':                  { short: 'HO', bg: '#f97316', text: '#ffffff' },
+    'HO':                  { short: 'HO', bg: '#f97316', text: '#121212' },
     'Ü':                   { short: 'Ü',  bg: '#854d0e', text: '#ffffff' },
     'TR':                  { short: 'TR', bg: '#eab308', text: '#000000' },
-    'CS':                  { short: 'CS', bg: '#ec4899', text: '#ffffff' },
+    'CS':                  { short: 'CS', bg: '#ec4899', text: '#121212' },
     'FN':                  { short: 'FN', bg: '#ffc107', text: '#000000' },
     // Kollégák számára elrejtett ok (pl. betegség): a szerver „Távol”-ként adja vissza
-    'Távol':               { short: 'TV', bg: '#64748b', text: '#ffffff' },
-    'TV':                  { short: 'TV', bg: '#64748b', text: '#ffffff' }
+    'Távol':               { short: 'TV', bg: '#6b6b6b', text: '#ffffff' },
+    'TV':                  { short: 'TV', bg: '#6b6b6b', text: '#ffffff' }
   };
 
   document.addEventListener("DOMContentLoaded", async function() {
@@ -7896,9 +7909,12 @@ function buildCreativeOpinionEmailHtml(dolgozoNeve, tipus, kezdoDatum, vegDatum,
             <div class="approval-card${r._viewOnly ? ' approval-card-viewonly' : ''}" data-cat="${catOf(r)}" data-req-id="${r.id}" data-view-only="${r._viewOnly ? '1' : ''}">
               <div class="ac-main">
                 <div class="ac-who">
+                  <span class="ac-ava" aria-hidden="true">${escapeHtml(String(r.nev || r.user_email || '?').trim().split(/\s+/).slice(0, 2).map(x => x.charAt(0).toUpperCase()).join(''))}</span>
+                  <div>
                   <div class="ac-name">${escapeHtml(r.nev || r.user_email)}</div>
                   <div class="ac-group">${escapeHtml([pr.csoport, pr.pozicio].filter(Boolean).join(' · '))}</div>
                   <div class="naplo-info small text-success" data-naplo-for="${r.id}" style="font-size:0.75rem;"></div>
+                  </div>
                 </div>
                 <div class="ac-type">${badgeHtml}</div>
                 <div class="ac-when">
@@ -8894,13 +8910,7 @@ function renderGlobalTimeline(data) {
     const dateStr = `${currentGlobalYear}-${String(currentGlobalMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
     const isToday = (dateStr === todayStr);
 
-    let bgStyle = isWeekend 
-      ? 'background-color: #dc2626 !important; color: #ffffff !important;' 
-      : 'background-color: #1e293b !important; color: #ffffff !important;';
-      
-    if (isToday) bgStyle += ' border-bottom: 3px solid #3b82f6 !important;';
-
-    headerHTML += `<th style="width: 28px; min-width: 28px; text-align: center; ${bgStyle}">${day}</th>`;
+    headerHTML += `<th class="${isToday ? 'sp-today' : (isWeekend ? 'sp-we' : '')}" style="width: 28px; min-width: 28px; text-align: center;">${day}</th>`;
   }
   tableHeaderRow.innerHTML = headerHTML;
 
@@ -9077,6 +9087,7 @@ function renderGlobalTimeline(data) {
     const titleAttr = tooltipText ? `title="${tooltipText}"` : '';
 
     let badges = '';
+    let dayAbs = null, dayPending = false; // a nap kapszulájának színe
 
     // Kigyűjtjük a naphoz tartozó érvényes kérelmeket
     const dayReqs = userRequestsCache.filter(req => {
@@ -9105,7 +9116,7 @@ function renderGlobalTimeline(data) {
           config = { 
             short: 'HO+', 
             bg: '#f97316',   // Figyelmeztető narancssárga
-            text: '#ffffff' 
+            text: '#121212' 
           };
         } 
         // 🎯 2. Minden más típus a jelmagyarázat szerinti színt kapja (ugyanaz, mint a többi naptárban)
@@ -9119,8 +9130,10 @@ function renderGlobalTimeline(data) {
         }
 
         const isPending = String(req.status || '').toLowerCase().includes('pending') || ['Függőben', 'függőben'].includes(req.status);
-        const pendingStyle = '';
-        const pendingIndicator = isPending ? ' ⏳' : '';
+        const pendingStyle = `--b-bg:${config.bg}; --b-fg:${config.text};`;
+        const pendingIndicator = '';
+        if (!dayAbs) dayAbs = config;
+        if (isPending) dayPending = true;
 
         let timeStr = 'Egész napos';
         if (req.kezdo_ido && req.veg_ido) {
@@ -9142,7 +9155,7 @@ function renderGlobalTimeline(data) {
     }
 
     calendarHTML += `
-      <div class="calendar-day ${isTodayClass} ${nonWorkingClass}" ${titleAttr}>
+      <div class="calendar-day ${isTodayClass} ${nonWorkingClass}${dayAbs ? (dayReqs.length > 1 ? ' is-multi' : ' has-abs' + (dayPending ? ' is-pending' : '')) : ''}" ${dayAbs ? `style="--abs-bg:${dayAbs.bg}; --abs-fg:${dayAbs.text};"` : ''} ${titleAttr}>
         <span class="calendar-day-num">${day}</span>
         <div class="calendar-absences-container" style="display: flex; flex-direction: column; align-items: stretch; gap: 3px;">
           ${badges}
@@ -11782,6 +11795,12 @@ async function submitChallenge() {
       const activeEl = document.getElementById(targetId);
       if (activeEl) activeEl.classList.add('active');
     }
+
+    // Felső menü aktív pontja és a színes sáv (Spice stílus)
+    document.querySelectorAll('.navbar .nav-link').forEach(a => a.classList.remove('active'));
+    const topEl = document.getElementById('nav-link-' + (viewName === 'overtime-approval' ? 'overtime' : viewName));
+    if (topEl) topEl.classList.add('active');
+    if (typeof window.spSetView === 'function') window.spSetView(viewName);
   }
 
   function handleTypeChange() {
@@ -12265,14 +12284,14 @@ async function submitChallenge() {
     // 🎯 3. FEJLÉC FELÉPÍTÉSE (HÉTVÉGÉK ÉS A HOLIDAYS TÁBLÁBÓL JÖVŐ ÜNNEPNAPOK IS SZÜRKÉK)
     let headerRow1 = `
       <tr>
-        <th rowspan="2" class="col-payroll-name align-middle" style="position: sticky !important; top: 0 !important; left: 0 !important; z-index: 120 !important; background-color: #f8fafc !important;">Név</th>
+        <th rowspan="2" class="col-payroll-name align-middle" style="position: sticky !important; top: 0 !important; left: 0 !important; z-index: 120 !important;">Név</th>
         <th rowspan="2" style="width: 48px; min-width: 46px;" class="col-summary-head align-middle" title="Idei éves keret">Éves<br>keret</th>
         <th rowspan="2" style="width: 54px; min-width: 52px;" class="col-summary-head align-middle text-primary fw-bold" title="Még kivehető idei szabadság a hónapban">Még<br>kivehető</th>
         <th rowspan="2" style="width: 54px; min-width: 52px;" class="col-summary-head align-middle text-secondary fw-bold" title="Még kivehető tavalyi szabadság a hónapban">Még kiv.<br>tavalyi</th>
-        <th colspan="6" class="align-middle fw-bold" style="background-color: #f1f5f9 !important; color: #334155 !important;">Hónapban kivett (nap)</th>
-        <th rowspan="2" class="col-summary-head col-money-head align-middle fw-bold" style="background-color: #d1fae5 !important; color: #065f46 !important;" title="Jóváhagyott túlmunka-kifizetés a hónapban (számított nettó)">Túlmunka<br>(nettó)</th>
-        <th rowspan="2" class="col-summary-head col-money-head align-middle fw-bold" style="background-color: #f3e8ff !important; color: #6b21a8 !important;" title="Rögzített jutalom a hónapban (nettó)">Jutalom<br>(nettó)</th>
-        <th rowspan="2" class="col-summary-head col-money-head align-middle fw-bold" style="background-color: #bbf7d0 !important; color: #14532d !important;" title="Túlmunka + jutalom összesen (nettó)">Összesen<br>(nettó)</th>
+        <th colspan="6" class="align-middle fw-bold sp-th-grey">Hónapban kivett (nap)</th>
+        <th rowspan="2" class="col-summary-head col-money-head align-middle fw-bold sp-th-money" title="Jóváhagyott túlmunka-kifizetés a hónapban (számított nettó)">Túlmunka<br>(nettó)</th>
+        <th rowspan="2" class="col-summary-head col-money-head align-middle fw-bold sp-th-money" title="Rögzített jutalom a hónapban (nettó)">Jutalom<br>(nettó)</th>
+        <th rowspan="2" class="col-summary-head col-money-head align-middle fw-bold sp-th-sum" title="Túlmunka + jutalom összesen (nettó)">Összesen<br>(nettó)</th>
     `;
     // Oszlopszélességek: a szabadság-típusok és az összegek keskenyek, a maradék hely a napoké
     if (tableEl) {
@@ -12300,12 +12319,12 @@ async function submitChallenge() {
 
     let headerRow2 = `
       <tr>
-        <th style="background-color: #f8fafc !important; color: #2563eb !important;" class="fw-bold" title="Szabadság">SZ</th>
-        <th style="background-color: #f8fafc !important; color: #dc2626 !important;" class="fw-bold" title="Betegszabadság">B</th>
-        <th style="background-color: #f8fafc !important; color: #0284c7 !important;" class="fw-bold" title="Apaszabadság">A</th>
-        <th style="background-color: #f8fafc !important; color: #d97706 !important;" class="fw-bold" title="Fizetés nélküli">FN</th>
-        <th style="background-color: #f8fafc !important; color: #4b5563 !important;" class="fw-bold" title="Tavalyi Szabadság">T</th>
-        <th style="background-color: #f8fafc !important; color: #16a34a !important;" class="fw-bold" title="Csúsztatás">CS</th>
+        <th class="fw-bold sp-th-grey" title="Szabadság">SZ</th>
+        <th class="fw-bold sp-th-grey" title="Betegszabadság">B</th>
+        <th class="fw-bold sp-th-grey" title="Apaszabadság">A</th>
+        <th class="fw-bold sp-th-grey" title="Fizetés nélküli">FN</th>
+        <th class="fw-bold sp-th-grey" title="Tavalyi Szabadság">T</th>
+        <th class="fw-bold sp-th-grey" title="Csúsztatás">CS</th>
       </tr>
     `;
 
