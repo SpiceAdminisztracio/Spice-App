@@ -455,3 +455,5 @@ code { color: var(--sp-black); font-family: inherit; font-size: inherit; }
 .cal-sel-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; padding: 12px 14px 12px 22px; background: var(--sp-grey); border-radius: 28px; font-weight: 600; }
 .cal-sel-bar span { flex: 1 1 220px; }
 #view-dashboard .card-form-highlight { scroll-margin-top: 20px; }
+
+#spGreet { white-space: nowrap; }

@@ -46,7 +46,7 @@
     .logout-btn { height: 50px; padding: 0 24px; border: 0; background: #121212; color: #ffffff; border-radius: 160px; font: inherit; font-weight: 700; cursor: pointer; }
     .logout-btn:hover { background: #333333; }
     #content { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 64px; padding-top: 72px; }
-    h1 { font-size: clamp(64px, 11vw, 144px); line-height: 0.95; font-weight: 600; letter-spacing: -0.055em; overflow-wrap: anywhere; }
+    h1 { font-size: clamp(64px, 11vw, 144px); line-height: 0.95; font-weight: 600; letter-spacing: -0.055em; white-space: nowrap; }
     nav { display: flex; flex-wrap: wrap; gap: 20px; }
     .app { flex: 1 1 400px; min-width: 0; min-height: 210px; border-radius: 160px; padding: 28px 40px 28px 64px; display: flex; align-items: center; justify-content: space-between; gap: 24px; text-decoration: none; }
     .app b { display: block; font-size: 40px; line-height: 1.05; font-weight: 600; letter-spacing: -0.04em; }
@@ -60,7 +60,7 @@
     .spinner { width: 44px; height: 44px; border: 5px solid rgba(255,255,255,.35); border-top-color: #ffffff; border-radius: 50%; animation: spin .8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
     @media (max-width: 768px) {
-      .circle { width: 230px; height: 230px; right: -60px; top: calc(150px + env(safe-area-inset-top)); }
+      .circle { width: 230px; height: 230px; right: -60px; top: calc(296px + env(safe-area-inset-top)); }
       .wrap { padding: calc(24px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom)); }
       .logo { gap: 10px; } .logo img { width: 84px; height: 48px; }
       .logout-btn { height: 44px; padding: 0 18px; font-size: 14px; }
@@ -139,11 +139,27 @@
       
       document.getElementById('loading').style.display = 'none';
       document.getElementById('content').style.display = '';
+      fitGreeting();
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitGreeting);
 
     } catch (e) {
       console.error("Hiba a belépésnél:", e);
     }
   };
+
+  // Hosszú névnél kisebb betű, hogy a köszöntés egy sorban maradjon (gépen a sárga körig érhet)
+  function fitGreeting() {
+    const h = document.querySelector('h1'), name = document.getElementById('userName');
+    if (!h || !name || !h.offsetWidth) return;
+    h.style.fontSize = '';
+    const left = h.getBoundingClientRect().left;
+    const circle = document.querySelector('.circle').getBoundingClientRect();
+    const max = window.innerWidth > 768 ? Math.min(h.clientWidth, circle.left - left - 20) : h.clientWidth;
+    const r = document.createRange(); r.selectNodeContents(h);
+    const w = r.getBoundingClientRect().width;
+    if (w > max) h.style.fontSize = Math.max(32, Math.floor(parseFloat(getComputedStyle(h).fontSize) * max / w)) + 'px';
+  }
+  window.addEventListener('resize', fitGreeting);
 
   async function logout() {
     await supabaseClient.auth.signOut();

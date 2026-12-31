@@ -26,7 +26,23 @@
         const csTxt = cs && cs !== 'Munkatárs' && cs !== '-' ? (/csoport|csapat/i.test(cs) ? cs : `${cs} csoport`) : '';
         setText($('spGreetSub'), [poz !== '-' ? poz : '', csTxt].filter(Boolean).join(', '));
         document.body.classList.add('sp-ready');
+        fit();
       };
+      // Hosszú névnél kisebb betű: egy sorban marad, és nem ér rá a sárga körre
+      const fit = () => {
+        greet.style.fontSize = '';
+        const box = greet.closest('.sp-hero');
+        if (!box || !box.offsetWidth) return;
+        const c = getComputedStyle(box, '::before');
+        const max = box.clientWidth - parseFloat(c.right) - parseFloat(c.width) - greet.getBoundingClientRect().left - 8;
+        const r = document.createRange(); r.selectNodeContents(greet);
+        const w = r.getBoundingClientRect().width;
+        if (w > max) greet.style.fontSize = Math.max(26, Math.floor(parseFloat(getComputedStyle(greet).fontSize) * max / w)) + 'px';
+      };
+      window.addEventListener('resize', fit);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+      const baseSetView = window.spSetView;
+      window.spSetView = (v) => { baseSetView(v); if (v === 'dashboard') fit(); };
       ['uiNev', 'uiPozicio', 'uiCsoport'].forEach(id => watch($(id), upd));
       watch($('approvalCount'), () => {
         const n = parseInt($('approvalCount').textContent, 10) || 0;
