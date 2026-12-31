@@ -2194,6 +2194,27 @@
         </div>
       </div>
 
+      <div class="card p-4 shadow-sm border-top border-4 border-primary mb-3" id="adminReqLogCard">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div>
+            <h4 class="text-dark fw-bold mb-1"><i class="bi bi-clock-history text-primary me-2"></i>Kérelem-előzmények</h4>
+            <small class="text-muted">Ki, mikor küldte be, továbbította, hagyta jóvá vagy utasította el a távollét-kérelmeket (2026.12.31-től naplózva).</small>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap gap-2 align-items-end mb-2">
+          <div><label class="form-label small fw-bold mb-0">Munkatárs</label><select class="form-select form-select-sm" id="adminReqLogUser" style="min-width: 220px;"><option value="">Mindenki</option></select></div>
+          <div><label class="form-label small fw-bold mb-0">Ettől</label><input type="date" class="form-control form-control-sm" id="adminReqLogFrom"></div>
+          <div><label class="form-label small fw-bold mb-0">Eddig</label><input type="date" class="form-control form-control-sm" id="adminReqLogTo"></div>
+          <button class="btn btn-sm btn-primary fw-bold" onclick="loadAdminReqLog()"><i class="bi bi-search me-1"></i>Lekérdezés</button>
+          <button class="btn btn-sm btn-success fw-bold" onclick="exportAdminReqLog()"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+        </div>
+        <div class="table-responsive" style="max-height: 420px;">
+          <table class="table table-sm table-hover align-middle mb-0 admin-users-table">
+            <thead><tr><th class="text-start">Időpont</th><th class="text-start">Munkatárs</th><th class="text-start">Kérelem</th><th class="text-start">Esemény</th><th class="text-start">Ki</th><th class="text-start">Megjegyzés</th></tr></thead>
+            <tbody id="adminReqLogBody"><tr><td colspan="6" class="text-center text-muted py-3">Válassz szűrőt, majd Lekérdezés.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
       <div class="card p-4 shadow-sm border-top border-4 border-secondary">
         <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3 pb-2 border-bottom">
           <div>
@@ -2209,6 +2230,25 @@
           <table class="table table-sm table-hover align-middle mb-0 admin-users-table admin-num-table">
             <thead><tr><th class="text-start">Munkatárs</th><th class="text-start">Beküldve</th><th class="text-start">Státusz</th><th class="text-start">Kategória</th><th class="text-end">Óra</th><th class="text-end">Összeg</th><th class="text-start">Zárolt napok</th></tr></thead>
             <tbody id="adminLockBody"><tr><td colspan="7" class="text-center text-muted py-3">Betöltés...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card p-4 shadow-sm border-top border-4 border-warning mt-3 mb-3" id="adminViewAsLogCard">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div>
+            <h4 class="text-dark fw-bold mb-1"><i class="bi bi-eye text-warning me-2"></i>Megtekintés-napló</h4>
+            <small class="text-muted">Melyik admin, mikor, kinek a nézetét nyitotta meg („Megtekintés így”). Csak admin látja; nem módosítható, nem törölhető.</small>
+          </div>
+          <div class="d-flex gap-2">
+            <input type="text" class="form-control form-control-sm" id="adminViewAsSearch" placeholder="🔍 Szűrés név / e-mail" oninput="renderAdminViewAsLog()" style="width: 220px;">
+            <button class="btn btn-sm btn-outline-secondary fw-bold" onclick="loadAdminViewAsLog(true)"><i class="bi bi-arrow-clockwise"></i></button>
+            <button class="btn btn-sm btn-success fw-bold" onclick="exportAdminViewAsLog()"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+          </div>
+        </div>
+        <div class="table-responsive" style="max-height: 360px;">
+          <table class="table table-sm table-hover align-middle mb-0 admin-users-table">
+            <thead><tr><th class="text-start">Időpont</th><th class="text-start">Admin</th><th class="text-start">Esemény</th><th class="text-start">Megtekintett munkatárs</th></tr></thead>
+            <tbody id="adminViewAsLogBody"><tr><td colspan="4" class="text-center text-muted py-3">Betöltés...</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -2247,46 +2287,6 @@
               </table>
             </div>
           </div>
-        </div>
-      </div>
-      <div class="card p-4 shadow-sm border-top border-4 border-primary mb-3" id="adminReqLogCard">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-          <div>
-            <h4 class="text-dark fw-bold mb-1"><i class="bi bi-clock-history text-primary me-2"></i>Kérelem-előzmények</h4>
-            <small class="text-muted">Ki, mikor küldte be, továbbította, hagyta jóvá vagy utasította el a távollét-kérelmeket (2026.12.31-től naplózva).</small>
-          </div>
-        </div>
-        <div class="d-flex flex-wrap gap-2 align-items-end mb-2">
-          <div><label class="form-label small fw-bold mb-0">Munkatárs</label><select class="form-select form-select-sm" id="adminReqLogUser" style="min-width: 220px;"><option value="">Mindenki</option></select></div>
-          <div><label class="form-label small fw-bold mb-0">Ettől</label><input type="date" class="form-control form-control-sm" id="adminReqLogFrom"></div>
-          <div><label class="form-label small fw-bold mb-0">Eddig</label><input type="date" class="form-control form-control-sm" id="adminReqLogTo"></div>
-          <button class="btn btn-sm btn-primary fw-bold" onclick="loadAdminReqLog()"><i class="bi bi-search me-1"></i>Lekérdezés</button>
-          <button class="btn btn-sm btn-success fw-bold" onclick="exportAdminReqLog()"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
-        </div>
-        <div class="table-responsive" style="max-height: 420px;">
-          <table class="table table-sm table-hover align-middle mb-0 admin-users-table">
-            <thead><tr><th class="text-start">Időpont</th><th class="text-start">Munkatárs</th><th class="text-start">Kérelem</th><th class="text-start">Esemény</th><th class="text-start">Ki</th><th class="text-start">Megjegyzés</th></tr></thead>
-            <tbody id="adminReqLogBody"><tr><td colspan="6" class="text-center text-muted py-3">Válassz szűrőt, majd Lekérdezés.</td></tr></tbody>
-          </table>
-        </div>
-      </div>
-      <div class="card p-4 shadow-sm border-top border-4 border-warning mb-3" id="adminViewAsLogCard">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-          <div>
-            <h4 class="text-dark fw-bold mb-1"><i class="bi bi-eye text-warning me-2"></i>Megtekintés-napló</h4>
-            <small class="text-muted">Melyik admin, mikor, kinek a nézetét nyitotta meg („Megtekintés így”). Csak admin látja; nem módosítható, nem törölhető.</small>
-          </div>
-          <div class="d-flex gap-2">
-            <input type="text" class="form-control form-control-sm" id="adminViewAsSearch" placeholder="🔍 Szűrés név / e-mail" oninput="renderAdminViewAsLog()" style="width: 220px;">
-            <button class="btn btn-sm btn-outline-secondary fw-bold" onclick="loadAdminViewAsLog(true)"><i class="bi bi-arrow-clockwise"></i></button>
-            <button class="btn btn-sm btn-success fw-bold" onclick="exportAdminViewAsLog()"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
-          </div>
-        </div>
-        <div class="table-responsive" style="max-height: 360px;">
-          <table class="table table-sm table-hover align-middle mb-0 admin-users-table">
-            <thead><tr><th class="text-start">Időpont</th><th class="text-start">Admin</th><th class="text-start">Esemény</th><th class="text-start">Megtekintett munkatárs</th></tr></thead>
-            <tbody id="adminViewAsLogBody"><tr><td colspan="4" class="text-center text-muted py-3">Betöltés...</td></tr></tbody>
-          </table>
         </div>
       </div>
     </div>
