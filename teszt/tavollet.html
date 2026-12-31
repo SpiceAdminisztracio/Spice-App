@@ -1192,7 +1192,7 @@
   .admin-subnav::-webkit-scrollbar { display: none; }
 }
 </style>
-<link rel="stylesheet" href="spice.css?v=1">
+<link rel="stylesheet" href="spice.css?v=2">
 <script src="spice.js?v=1" defer></script>
 </head>
 <body data-view="dashboard">
@@ -8930,7 +8930,7 @@ function renderGlobalTimeline(data) {
       bodyHTML += `
         <tr class="group-header-row">
           <td colspan="${totalDays + 1}" style="position: sticky; left: 0; z-index: 10;">
-            <i class="bi bi-people-fill me-2 text-primary"></i>${escapeHtml(currentGroup.toUpperCase())}
+            <span class="sp-group">${escapeHtml(currentGroup)}</span>
           </td>
         </tr>`;
     }

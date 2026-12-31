@@ -438,3 +438,11 @@ code { color: var(--sp-black); font-family: inherit; font-size: inherit; }
 .card-form-highlight #submitBtn { padding-left: 10px; padding-right: 10px; }
 .card-form-highlight #submitBtn i { display: none; }
 @media (min-width: 992px) and (max-width: 1199.98px) { #leaveForm .col-md-6 { flex: 0 0 100%; max-width: 100%; } }
+
+/* Ki van bent?: a csoportok sárga sávval és térközzel válnak el */
+.timeline-table.timeline-table tbody tr.group-header-row td:first-child {
+  background-color: var(--sp-yellow) !important; background-clip: padding-box !important;
+  border-top: 18px solid #ffffff !important; border-bottom: 0 !important; border-right: 0 !important;
+  padding: 0 !important; height: 54px !important; max-height: none !important; line-height: 36px !important; overflow: visible !important; position: static !important; }
+.timeline-table.timeline-table tbody tr.group-header-row:first-child td:first-child { border-top-width: 8px !important; height: 44px !important; }
+.sp-group { position: sticky; left: 0; display: inline-block; padding: 0 14px; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; color: var(--sp-black); white-space: nowrap; }
